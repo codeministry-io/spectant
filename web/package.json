@@ -22,7 +22,7 @@
     "test:e2e:webkit": "bun e2e/run.ts e2e --project=webkit"
   },
   "dependencies": {
-    "@angular/cdk": "22.3.2",
+    "@angular/cdk": "22.3.3",
     "@angular/common": "22.3.2",
     "@angular/compiler": "22.3.2",
     "@angular/core": "22.3.2",
