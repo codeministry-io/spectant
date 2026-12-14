@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "packageRules": [
+    {
+      "description": "The Playwright npm package and the Playwright container image (CI job container, web/e2e/Dockerfile) must move together: with only one of them bumped, `verify` fails because the browsers in the image do not match the library version (spectant#214, 2026-12).",
+      "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
+      "groupName": "playwright"
+    },
+    {
+      "description": "mcr.microsoft.com publishes no release timestamp, so with the global minimumReleaseAge the image update waited under Pending Status Checks for good (300 h on 2026-12-14). This repo has no automerge, every update is reviewed by hand, so the missing timestamp is acceptable here.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["mcr.microsoft.com/playwright"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    }
+  ]
+}
