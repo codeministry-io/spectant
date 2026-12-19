@@ -42,7 +42,7 @@
     "@tailwindcss/postcss": "4.3.5",
     "daisyui": "5.8.3",
     "jsdom": "31.3.0",
-    "lucide-static": "1.91.0",
+    "lucide-static": "1.94.0",
     "postcss": "8.5.35",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
