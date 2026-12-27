@@ -363,6 +363,16 @@ test.describe('keyboard help on the workspace dashboard', () => {
     await expect(page).toHaveURL(/\/w\/harbor\/specs$/);
     await expect(page.locator('#specs')).toBeFocused();
 
+    // The address changes before the list does, and a row of the old list takes the focus with it when it goes: wait
+    // for the filtered rows before the next key.
+    const dashboard = (await (await page.request.get('/api/workspaces/harbor/dashboard')).json()) as { specs: Array<{ id: string; stage: string }> };
+    const rows = page.locator('[data-panel="specs"] [data-spec-row]');
+    const expectStage = async (stage: string): Promise<void> => {
+      await expect(page).toHaveURL(new RegExp(`/w/harbor/specs\\?(.*&)?stage=${stage}(&|$)`));
+      const ids = dashboard.specs.filter((spec) => spec.stage === stage).map((spec) => spec.id);
+      await expect.poll(async () => (await rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-spec-row')))).sort()).toEqual(ids.sort());
+    };
+
     // spec 064: 2–5 filter build, review, tasks and plan as `?stage=`, 1 clears it; no key writes the old `?phase=`.
     for (const [key, stage] of [
       ['2', 'build'],
@@ -370,14 +380,14 @@ test.describe('keyboard help on the workspace dashboard', () => {
       ['4', 'tasks'],
       ['5', 'plan'],
     ] as const) {
-      await page.locator('[data-panel="specs"] [data-spec-row]').first().focus();
+      await rows.first().focus();
       await page.keyboard.press(key);
-      await expect(page).toHaveURL(new RegExp(`/w/harbor/specs\\?(.*&)?stage=${stage}(&|$)`));
+      await expectStage(stage);
     }
     // harbor has no spec in plan, so that list is empty; back to the tasks list for a row to hold the focus.
     await page.goBack();
-    await expect(page).toHaveURL(/[?&]stage=tasks(&|$)/);
-    await page.locator('[data-panel="specs"] [data-spec-row]').first().focus();
+    await expectStage('tasks');
+    await rows.first().focus();
     await page.keyboard.press('1');
     await expect(page).not.toHaveURL(/[?&](stage|phase)=/);
 

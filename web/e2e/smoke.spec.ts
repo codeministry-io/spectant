@@ -49,7 +49,7 @@ const ROUTES = [
   {
     route: '/w/harbor/specs',
     rendered: async (page: Page) => {
-      const specs = page.locator('[data-page="specs"]');
+      const specs = page.locator('app-specs-page[data-page="specs"]');
       await expect(specs).toBeVisible();
       await expect(specs.locator('[data-page-eyebrow]')).toContainText('harbor');
       // spec 024: the h1 reads "Specs · <ws>".
