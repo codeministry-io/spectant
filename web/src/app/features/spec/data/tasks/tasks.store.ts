@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, resource, untracked } from '@angular/core';
+import { computed, effect, inject, Injectable, resource, type Signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
@@ -130,20 +130,18 @@ export class TasksStore {
   });
   readonly hideDone = computed(() => this.query().get('hideDone') === '1');
 
-  readonly laneOptions = computed<readonly FilterOption[]>(() => {
-    this.lang();
-    const body = this.body();
-    if (!body) return [];
-    const all = this.allOption(body.counts.rows, 'tasks.filters.allLanes');
-    return [all, ...body.counts.byLane.map((c) => ({ key: c.name, label: c.name, count: c.count }))];
-  });
-  readonly statusOptions = computed<readonly FilterOption[]>(() => {
-    this.lang();
-    const body = this.body();
-    if (!body) return [];
-    const all = this.allOption(body.counts.rows, 'tasks.filters.allStatuses');
-    return [all, ...body.counts.byStatus.map((c) => ({ key: c.name, label: this.transloco.translate(`tasks.status.${c.name}`), count: c.count }))];
-  });
+  readonly laneOptions = this.filterOptions('byLane', 'tasks.filters.allLanes', (name) => name);
+  readonly statusOptions = this.filterOptions('byStatus', 'tasks.filters.allStatuses', (name) => this.transloco.translate(`tasks.status.${name}`));
+  /** One filter group's chips: `all` first, then each value the payload counts, in its order; none before it answers. */
+  private filterOptions(group: 'byLane' | 'byStatus', allKey: string, label: (name: string) => string): Signal<readonly FilterOption[]> {
+    return computed(() => {
+      this.lang();
+      const counts = this.body()?.counts;
+      if (!counts) return [];
+      const values = counts[group].map((c) => ({ key: c.name, label: label(c.name), count: c.count }));
+      return [this.allOption(counts.rows, allKey), ...values];
+    });
+  }
   /** The `all` chip, named by its group ("All 39 lanes" / "All 39 statuses") so the two never share a name (ISC-248). */
   private allOption(count: number, nameKey: string): FilterOption {
     return { key: 'all', label: this.transloco.translate('tasks.filters.all'), count, name: this.transloco.translate(`${nameKey}.${count === 1 ? 'one' : 'other'}`, { count }) };

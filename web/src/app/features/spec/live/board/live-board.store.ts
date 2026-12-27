@@ -7,6 +7,7 @@ import { ApiClient } from '../../../../core/api.service';
 import { LockSourceService } from '../../../../core/lock-source.service';
 import { type Density, isDensity, SettingsService } from '../../../../core/settings.service';
 import { RefreshService } from '../../../../layout/shell/refresh.service';
+import { laneNamesOf } from '../../../../core/model/spec-payload';
 import { ShellData } from '../../../../layout/shell/shell-data.service';
 import { ShellState } from '../../../../layout/shell/shell-state.service';
 import { relativeParts } from '../../../../shared/ui/relative-time/relative-time';
@@ -76,10 +77,7 @@ export class LiveBoardStore {
   readonly hiddenLanes = computed(() => new Set(parseList(this.query().get('lanes'))));
 
   /** Constitution lane order as the spec model carries it (`SpecPageModel.lanes`). */
-  private readonly constitution = computed<readonly string[]>(() => {
-    const spec = this.data.spec.value();
-    return spec?.kind === 'ok' ? spec.body.lanes.map((lane) => lane.name) : [];
-  });
+  private readonly constitution = computed(() => laneNamesOf(this.data.spec.value()));
   readonly allCards = computed<readonly FrameCard[]>(() => this.live.frame()?.cards ?? []);
   readonly order = computed(() => laneOrder(this.constitution(), this.allCards()));
   readonly shownCards = computed(() => {

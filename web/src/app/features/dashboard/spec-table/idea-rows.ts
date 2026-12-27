@@ -1,5 +1,5 @@
 import type { ItemStateInfo } from '../../../../../../core/src/files';
-import { isLoose, text } from '../../../layout/shell/loose';
+import { ideaListOf, isLoose, text } from '../../../layout/shell/loose';
 import { ITEM_GLYPHS } from '../../../shared/ui/glyph/states';
 import { toneMark } from '../../../shared/ui/tone';
 import { featureOf } from './feature-fields';
@@ -30,10 +30,7 @@ export interface DashboardIdea {
  * object passes through as served.
  */
 export function readIdeaRows(body: unknown): readonly DashboardIdea[] {
-  const ideas = isLoose(body) ? body['ideas'] : null;
-  const list = isLoose(ideas) ? ideas['list'] : null;
-  if (!Array.isArray(list)) return [];
-  return list.filter(isLoose).flatMap((row): DashboardIdea[] => {
+  return ideaListOf(body).flatMap((row): DashboardIdea[] => {
     const slug = text(row['slug']);
     if (slug === null) return [];
     const state = isLoose(row['state']) ? { state: row['state'] as unknown as ItemStateInfo } : {};

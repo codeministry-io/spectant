@@ -14,7 +14,7 @@ import {
 } from '../../core/api.service';
 import { type LiveReading, LockSourceService } from '../../core/lock-source.service';
 import { ToastService } from '../../shared/ui/toast/toast';
-import { isLoose, text } from './loose';
+import { ideaListOf, isLoose, text } from './loose';
 import { ShellState } from './shell-state.service';
 
 /**
@@ -69,10 +69,7 @@ export type IdeaFavoriteView = Readonly<{ slug: string; title: string }>;
 
 /** The dashboard body's `ideas.list`, slug and title only (the slug for a story without a title); rows without a slug drop. */
 export function ideasOf(body: unknown): IdeaFavoriteView[] {
-  const ideas = isLoose(body) ? body['ideas'] : null;
-  const list = isLoose(ideas) ? ideas['list'] : null;
-  if (!Array.isArray(list)) return [];
-  return list.filter(isLoose).flatMap((row) => {
+  return ideaListOf(body).flatMap((row) => {
     const slug = text(row['slug']);
     const title = text(row['title']);
     return slug === null ? [] : [{ slug, title: title === null || title === '' ? slug : title }];
