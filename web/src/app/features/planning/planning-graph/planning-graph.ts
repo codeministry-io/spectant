@@ -151,6 +151,9 @@ export class PlanningGraph {
   /** The lens nodes of the SVG on screen, by id: what a click on a drawn node stands for. */
   private nodes = new Map<string, LensNode>();
   private run = 0;
+  /** The object whose sidebar closed before its node was drawn: the next drawing gives that node the focus. */
+  private owedFocus: RelationRef | null = null;
+  private lastSelected: RelationRef | null = null;
 
   protected readonly zoom = new DiagramZoom((factor) => {
     const frame = this.frame()?.nativeElement;
@@ -174,6 +177,7 @@ export class PlanningGraph {
       write: () => {
         this.drawn();
         const selected = this.selection.selected();
+        this.trackClosing(selected);
         const frame = this.frame()?.nativeElement;
         if (!frame) return;
         for (const node of frame.querySelectorAll<SVGGElement>('g.node[data-node]')) {
@@ -182,6 +186,29 @@ export class PlanningGraph {
         }
       },
     });
+  }
+
+  /**
+   * `DetailSelection.close` focuses the closed object's element at once. While the graph is still being drawn (Escape
+   * right after a reload) there is none, so the drawing owes it the focus; a new selection drops the debt.
+   */
+  private trackClosing(selected: RelationRef | null): void {
+    if (selected !== null) this.owedFocus = null;
+    else if (this.lastSelected !== null && untracked(this.status) !== 'drawn') this.owedFocus = this.lastSelected;
+    this.lastSelected = selected;
+  }
+
+  /** Focus after a drawing: back on the node that held it in the replaced SVG, else on the owed one if nothing has it. */
+  private restoreFocus(frame: HTMLElement, held: string | null): void {
+    const owed = this.owedFocus;
+    this.owedFocus = null;
+    const { activeElement, body } = frame.ownerDocument;
+    if (activeElement !== null && activeElement !== body) return;
+    const nodes = [...frame.querySelectorAll<SVGGElement>('g.node[tabindex]')];
+    const node =
+      nodes.find((n) => held !== null && n.getAttribute('data-node') === held) ??
+      nodes.find((n) => owed !== null && n.getAttribute('data-ref') === owed);
+    node?.focus();
   }
 
   protected pick(param: string): void {
@@ -226,6 +253,7 @@ export class PlanningGraph {
   private async draw(frame: HTMLElement, source: string, theme: 'light' | 'dark', lens: GraphLens, labels: GraphLabels): Promise<void> {
     const run = ++this.run;
     let mermaid: MermaidApi;
+    let held: string | null;
     try {
       mermaid = await this.loadMermaid();
       if (run !== this.run) return;
@@ -233,6 +261,7 @@ export class PlanningGraph {
       const { svg } = await mermaid.render(`planning-graph-${String(++nextRenderId)}`, source);
       if (run !== this.run) return;
       // Mermaid's own output under `securityLevel: 'strict'` (labels as escaped SVG text, no click handlers); labels escaped.
+      held = frame.querySelector('g.node:focus')?.getAttribute('data-node') ?? null;
       frame.innerHTML = svg;
     } catch {
       if (run === this.run) this.status.set('failed');
@@ -247,6 +276,7 @@ export class PlanningGraph {
     for (const element of frame.querySelectorAll<SVGGElement>('g.node')) this.wire(element, labels);
     this.wireSpecEdges(frame, lens);
     panWithMouse(frame);
+    this.restoreFocus(frame, held);
     this.status.set('drawn');
     this.drawn.update((n) => n + 1);
     this.zoom.refresh();

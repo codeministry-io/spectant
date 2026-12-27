@@ -126,8 +126,13 @@ interface Rendered {
   settle: () => Promise<void>;
 }
 
-async function render(model: PlanningModel, url = '/w/harbor/planning/graph'): Promise<Rendered> {
+async function render(
+  model: PlanningModel,
+  url = '/w/harbor/planning/graph',
+  { selected = null, loaded = Promise.resolve() }: { selected?: RelationRef | null; loaded?: Promise<void> } = {},
+): Promise<Rendered> {
   const selection = new FakeSelection();
+  selection.current.set(selected);
   const mermaid = new FakeMermaid();
   TestBed.configureTestingModule({
     imports: [
@@ -142,7 +147,7 @@ async function render(model: PlanningModel, url = '/w/harbor/planning/graph'): P
       { provide: DetailSelection, useValue: selection },
       { provide: ShellState, useValue: { tier: signal('wide'), ws: signal('harbor') } },
       { provide: ThemeService, useValue: { resolved: signal('light') } },
-      { provide: MERMAID_LOADER, useValue: () => Promise.resolve(mermaid) },
+      { provide: MERMAID_LOADER, useValue: () => loaded.then(() => mermaid) },
     ],
   });
   const router = TestBed.inject(Router);
@@ -208,6 +213,40 @@ describe('planning-graph', () => {
     const pressed = r.el.querySelector('[data-m][aria-pressed="true"]');
     expect(pressed?.getAttribute('data-m')).toBe(milestone === 'all' ? 'all' : milestone.slice('milestone:'.length));
     expect(r.el.querySelector('[data-filter="edges"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a selection closed before the graph is drawn gives its node the focus once it is; a redraw keeps it there', async () => {
+    const ref: RelationRef = 'milestone:harbor-0-9';
+    let load = (): void => undefined;
+    const loaded = new Promise<void>((resolve) => (load = resolve));
+    const r = await render(harbor as unknown as PlanningModel, '/w/harbor/planning/graph?m=all', { selected: ref, loaded });
+    expect(drawn(r.el)).toEqual([]);
+    r.selection.current.set(null);
+    await r.settle();
+    load();
+    await r.settle();
+    const focused = (): string | null => document.activeElement?.getAttribute('data-ref') ?? null;
+    expect(focused()).toBe(ref);
+    const before = document.activeElement;
+    r.el.querySelector<HTMLButtonElement>('[data-m="harbor-0-9"]')?.click();
+    await r.settle();
+    expect(document.activeElement).not.toBe(before);
+    expect(focused()).toBe(ref);
+  });
+
+  it('a graph drawn late never takes the focus from an element that has it, nor without a closed selection', async () => {
+    const ref: RelationRef = 'milestone:harbor-0-9';
+    let load = (): void => undefined;
+    const loaded = new Promise<void>((resolve) => (load = resolve));
+    const r = await render(harbor as unknown as PlanningModel, '/w/harbor/planning/graph?m=all', { selected: ref, loaded });
+    r.selection.current.set(null);
+    await r.settle();
+    const pill = r.el.querySelector<HTMLElement>('[data-m="all"]');
+    pill?.focus();
+    load();
+    await r.settle();
+    expect(drawn(r.el).length).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(pill);
   });
 
   it('a node click and Enter select its object; the selected node carries the selection look; the graph never docks', async () => {
