@@ -25,7 +25,7 @@ jobs:
     container:
       # Tag and digest equal `web/e2e/Dockerfile`. The image ships Node 26.13.0 (inside the Angular CLI's range
       # `^22.22.3 || ^24.15.0 || >=26.0.0`, plan 001 § Risks) and the browsers under /ms-playwright.
-      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --ipc=host --init # as container.ts runs it: Chromium needs the host IPC namespace for shared memory
     env:
       SPECTANT_E2E_CONTAINER: "1" # what the Dockerfile sets; playwright.config.ts reads it
