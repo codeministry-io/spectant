@@ -321,7 +321,7 @@ export class BoardStore {
   /** True while the allocation of the open story is in flight. */
   readonly allocSaving = computed(() => {
     const card = this.allocating();
-    return card !== null && this.drag.saving() === card.key;
+    return this.drag.saving() === card?.key;
   });
 
   /** What the allocation touches, from `WRITE_PATHS.allocate` with the number left open. */

@@ -87,7 +87,7 @@ export function agentsOf(dataDir: string, claim: string, session: string): strin
     .filter((name) => name.endsWith('.json') && isAgentId(name.slice(0, -'.json'.length)))
     .filter((name) => {
       const entry = readEntry(join(agentsDir(dataDir), name));
-      return entry !== null && entry.claim === claim && entry.session === session;
+      return entry?.claim === claim && entry.session === session;
     })
     .map((name) => name.slice(0, -'.json'.length));
 }

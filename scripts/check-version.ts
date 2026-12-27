@@ -81,7 +81,7 @@ function probeBinary(binary: string, expected: string): string[] {
     if (result.exitedDueToTimeout) {
       problems.push(`${binary} --version did not exit within ${BINARY_TIMEOUT_MS / 1000} s (is --version ignored?)`);
     } else if (result.exitCode !== 0) {
-      problems.push(`${binary} --version exited ${result.exitCode}${stderr ? `: ${stderr}` : ""}`);
+      problems.push(`${binary} --version exited ${String(result.exitCode)}${stderr ? `: ${stderr}` : ""}`);
     }
     if (stdout !== want) {
       problems.push(

@@ -60,7 +60,7 @@ describe('UiPageHead', () => {
     expect(link?.getAttribute('href')).toBe('/w/harbor/board');
     expect(link?.getAttribute('aria-label')).toBe('Back to the board');
     expect(link?.querySelector('ui-icon svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(eyebrow?.contains(link as Node)).toBe(false);
+    expect(eyebrow?.contains(link)).toBe(false);
     expect(link?.compareDocumentPosition(eyebrow as Node) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

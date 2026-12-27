@@ -878,7 +878,7 @@ describe("ISC-160: the library, its reader, search, assets, prototypes and the o
       const read = async (path: string, headers: Record<string, string> = {}): Promise<Response> => {
         const first = await fetch(`${url}${path}`, { headers });
         expect({ path, status: first.status }).toEqual({ path, status: 200 });
-        const body = new Response(await first.arrayBuffer(), { headers: first.headers });
+        const body = new Response(await first.arrayBuffer(), { headers: [...first.headers] });
         const etag = first.headers.get("etag") ?? "";
         expect({ path, etag: etag !== "" }).toEqual({ path, etag: true });
         expect({ path, status: (await fetch(`${url}${path}`, { headers: { ...headers, "If-None-Match": etag } })).status }).toEqual({ path, status: 304 });

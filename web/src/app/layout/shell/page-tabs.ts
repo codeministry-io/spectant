@@ -45,7 +45,7 @@ export class LibraryTabCount {
   /** The count for `ws` and `spec`, as the tab shows it; null while none was counted for exactly that spec. */
   countFor(ws: string, spec: string): string | null {
     const value = this.value();
-    return value !== null && value.ws === ws && value.spec === spec ? String(value.count) : null;
+    return value?.ws === ws && value.spec === spec ? String(value.count) : null;
   }
 }
 

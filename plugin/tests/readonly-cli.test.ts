@@ -44,7 +44,7 @@ function repo(fixture: string = FIXTURE): string {
 
 function run(cwd: string, ...args: string[]): { code: number; err: string } {
   const r = Bun.spawnSync(['bun', CLI, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' });
-  return { code: r.exitCode, err: r.stderr.toString() };
+  return { code: r.exitCode ?? -1, err: r.stderr.toString() };
 }
 
 /** Every file of the tree by its sha256 and every directory by a marker, `.git/` and `.spectant/` included. */

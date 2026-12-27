@@ -93,7 +93,7 @@ function runJscpd(repoRoot: string, root: string, minTokens: number, formats: st
     if (ignore.length > 0) args.push("--ignore", ignore.join(","));
     const run = Bun.spawnSync(args, { cwd: root, env: { ...process.env, JSCPD_NO_TIPS: "1" }, stdout: "pipe", stderr: "pipe" });
     if (run.exitCode !== 0) {
-      throw new DuplicatesToolError(`jscpd exited ${run.exitCode}: ${run.stderr.toString().trim()}`);
+      throw new DuplicatesToolError(`jscpd exited ${String(run.exitCode)}: ${run.stderr.toString().trim()}`);
     }
     return readClones(join(output, "jscpd-report.json"));
   } finally {

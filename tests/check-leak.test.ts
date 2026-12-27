@@ -51,7 +51,7 @@ function runChecker(
   const merged: Record<string, string> = {};
   for (const [k, v] of Object.entries({ ...base, ...env })) if (v !== undefined) merged[k] = v;
   const r = Bun.spawnSync(["bun", SCRIPT, ...args], { env: merged, stdout: "pipe", stderr: "pipe" });
-  return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+  return { code: r.exitCode ?? -1, out: r.stdout.toString(), err: r.stderr.toString() };
 }
 
 function classes(line: string, path = "src/a.ts", words: RegExp | null = NO_WORDS): string[] {

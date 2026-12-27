@@ -15,7 +15,7 @@ type Run = { exit: number; stdout: string; stderr: string };
 
 function guard(...args: string[]): Run {
   const run = Bun.spawnSync(["bun", SCRIPT, ...args], { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" });
-  return { exit: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
+  return { exit: run.exitCode ?? -1, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
 }
 
 /** The violation lines of a run: stderr without the summary. */

@@ -58,7 +58,7 @@ function validate(): void {
   for (const target of [".", "./plugin/spectant"]) {
     const r = Bun.spawnSync(["claude", "plugin", "validate", "--strict", target], { cwd: ROOT, stdout: "inherit", stderr: "inherit" });
     if (r.exitCode !== 0) {
-      console.error(`claude plugin validate --strict ${target} failed (exit ${r.exitCode})`);
+      console.error(`claude plugin validate --strict ${target} failed (exit ${String(r.exitCode)})`);
       process.exit(1);
     }
     console.log(`claude plugin validate --strict ${target}: ok`);

@@ -262,7 +262,7 @@ export interface SpecSourceInput {
  * path under `specs/NNN-slug/`; `main` otherwise, an untracked or symlinked `specs/` included (ISC-181.1).
  */
 export function specSourceOf({ folder, worktree, lsFiles }: SpecSourceInput): SpecSource {
-  const own = worktree !== null && worktree.kind === 'spec' && worktree.spec !== null && worktree.spec === specIdOf(folder);
+  const own = worktree?.kind === 'spec' && worktree.spec !== null && worktree.spec === specIdOf(folder);
   const under = `${SPECS}/${folder}/`;
   return own && lsFiles.some((path) => path.startsWith(under)) ? 'worktree' : 'main';
 }

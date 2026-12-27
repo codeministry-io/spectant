@@ -1410,7 +1410,7 @@ function changedSince(checkout: Checkout, head: string | null): string[] {
 function gateCheckOf(ctx: Context, ref: SpecRef, gate: Gate): { check: GateCheck; problems: string[] } {
   const text = readIfExists(gatePath(ref, gate));
   const reading = text === null ? null : readGateMark(gate, text);
-  const problems = reading !== null && reading.mark === null ? reading.diagnostics.map((d) => d.message) : [];
+  const problems = reading?.mark === null ? reading.diagnostics.map((d) => d.message) : [];
   if (gate === 'reviewed') return { check: reviewedGate(specFiles(ref).texts).check, problems };
   const checkout = checkoutOf(treeHolderOf(ctx, ref));
   const check = gateState(gate, reading?.mark ?? null, { worktreeTree: checkout?.tree ?? null });

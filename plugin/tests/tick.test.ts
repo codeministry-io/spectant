@@ -60,7 +60,7 @@ interface Run {
 
 function run(cwd: string, ...args: string[]): Run {
   const r = Bun.spawnSync(['bun', CLI, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' });
-  return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+  return { code: r.exitCode ?? -1, out: r.stdout.toString(), err: r.stderr.toString() };
 }
 
 /** Every file of the tree outside `.git/` with its bytes and mtime, so a run that writes anything shows up. */

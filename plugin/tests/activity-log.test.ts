@@ -146,7 +146,7 @@ describe('spec-check activity with a C<n> unit (ISC-347)', () => {
 
   const cli = (cwd: string, ...args: string[]): { code: number; err: string } => {
     const r = Bun.spawnSync(['bun', CLI, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' });
-    return { code: r.exitCode, err: r.stderr.toString() };
+    return { code: r.exitCode ?? -1, err: r.stderr.toString() };
   };
   const logLines = (root: string): Array<Record<string, string>> =>
     existsSync(join(root, LOG))

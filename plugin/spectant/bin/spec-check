@@ -1,5 +1,15 @@
 #!/usr/bin/env bun
 // @bun
+var __defProp = Object.defineProperty;
+var __rawTemplates;
+var __rawTemplate = (raw) => (strings) => {
+  var template = (__rawTemplates ??= new WeakMap).get(strings);
+  if (!template) {
+    template = Object.freeze(__defProp(strings.slice(), "raw", { value: Object.freeze(raw) }));
+    __rawTemplates.set(strings, template);
+  }
+  return template;
+};
 
 // plugin/src/spec-check.ts
 import { appendFileSync as appendFileSync2, existsSync as existsSync3, lstatSync as lstatSync2, mkdirSync as mkdirSync3, readFileSync as readFileSync5, readdirSync as readdirSync4, readlinkSync, renameSync as renameSync2, statSync, writeFileSync as writeFileSync2 } from "fs";
@@ -595,7 +605,7 @@ function mainBranchOf(porcelain) {
 }
 var SPECS = "specs";
 function specSourceOf({ folder, worktree, lsFiles }) {
-  const own = worktree !== null && worktree.kind === "spec" && worktree.spec !== null && worktree.spec === specIdOf(folder);
+  const own = worktree?.kind === "spec" && worktree.spec !== null && worktree.spec === specIdOf(folder);
   const under = `${SPECS}/${folder}/`;
   return own && lsFiles.some((path) => path.startsWith(under)) ? "worktree" : "main";
 }
@@ -863,7 +873,7 @@ function agentsOf(dataDir, claim, session) {
   }
   return names.filter((name) => name.endsWith(".json") && isAgentId(name.slice(0, -".json".length))).filter((name) => {
     const entry = readEntry(join3(agentsDir(dataDir), name));
-    return entry !== null && entry.claim === claim && entry.session === session;
+    return entry?.claim === claim && entry.session === session;
   }).map((name) => name.slice(0, -".json".length));
 }
 
@@ -1239,9 +1249,15 @@ function specTreeDirs(root, refs, listing) {
 
 // core/src/claims.ts
 var ID = String.raw`(ISC-[\w.-]+|[A-Z]{1,6}-[A-Z0-9][\w.-]*|[A-Z]{1,4}-?\d+(?:\.\d+)*)`;
-var CLAIM_LINE = new RegExp(String.raw`^(\s*)- \[([ xX])\]\s*${ID}\s*[:\u2014\u2013-]?\s*(.*)$`);
+var CLAIM_LINE = new RegExp(String.raw(__rawTemplate([
+  "^(\\s*)- \\[([ xX])\\]\\s*",
+  "\\s*[:\u2014\u2013-]?\\s*(.*)$"
+])`^(\s*)- \[([ xX])\]\s*${0}\s*[:\u2014\u2013-]?\s*(.*)$`, ID));
 var CHECKBOX_LINE = /^\s*- \[[ xX]\]/;
-var VERIFICATION_LINE = new RegExp(String.raw`^\s*-\s*${ID}(?:\s*\([^)]*\))?\s*[:\u2014\u2013-]?\s*(.*)$`);
+var VERIFICATION_LINE = new RegExp(String.raw(__rawTemplate([
+  "^\\s*-\\s*",
+  "(?:\\s*\\([^)]*\\))?\\s*[:\u2014\u2013-]?\\s*(.*)$"
+])`^\s*-\s*${0}(?:\s*\([^)]*\))?\s*[:\u2014\u2013-]?\s*(.*)$`, ID));
 var FOG_LINE = /^\s*-\s*fog:\s*(.*)$/i;
 var CLAIM_HEADING = /^(?:##\s+(?:ISC\s+)?Criteria\b.*|##\s+Claims\b.*|##\s+IDEAL\s+STATE\s+CRITERIA\b.*|###\s+Criteria\b.*|##\s+Features\b.*)$/i;
 var LEVEL_TWO = /^##\s+(?!#)/;
@@ -7139,7 +7155,7 @@ function changedSince(checkout, head) {
 function gateCheckOf(ctx, ref, gate) {
   const text = readIfExists2(gatePath(ref, gate));
   const reading = text === null ? null : readGateMark(gate, text);
-  const problems = reading !== null && reading.mark === null ? reading.diagnostics.map((d) => d.message) : [];
+  const problems = reading?.mark === null ? reading.diagnostics.map((d) => d.message) : [];
   if (gate === "reviewed")
     return { check: reviewedGate(specFiles(ref).texts).check, problems };
   const checkout = checkoutOf(treeHolderOf(ctx, ref));

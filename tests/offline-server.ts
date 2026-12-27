@@ -249,7 +249,7 @@ async function session(): Promise<number> {
   const cli = (args: string[]): { code: number; out: string } => {
     const result = Bun.spawnSync([bin, ...args], { env, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
     stderr += result.stderr.toString();
-    return { code: result.exitCode, out: result.stdout.toString() };
+    return { code: result.exitCode ?? -1, out: result.stdout.toString() };
   };
 
   const added = cli(["add", "/repo"]);

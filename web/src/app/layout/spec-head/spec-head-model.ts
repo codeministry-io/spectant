@@ -51,7 +51,7 @@ export interface Provenance {
   readonly note: SourceNote | null;
 }
 
-const sameProgress = (a: Progress, b: Progress | null): boolean => b !== null && a.closed === b.closed && a.total === b.total;
+const sameProgress = (a: Progress, b: Progress | null): boolean => a.closed === b?.closed && a.total === b.total;
 
 /** No worktree, no chip and no note: null, and the head keeps today's line (design.md § Mobile A, "pixelgleich"). */
 export function provenance(input: ProvenanceInput | null): Provenance | null {

@@ -32,7 +32,7 @@ function run(root: string, ...args: string[]): { code: number; stdout: string; s
   const proc = Bun.spawnSync(['bun', SCRIPT, '--root', root, ...args], { cwd: root });
   const stdout = proc.stdout.toString();
   const stderr = proc.stderr.toString();
-  return { code: proc.exitCode, stdout, stderr, out: stdout + stderr };
+  return { code: proc.exitCode ?? -1, stdout, stderr, out: stdout + stderr };
 }
 
 const ROADMAP = [
