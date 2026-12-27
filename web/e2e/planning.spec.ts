@@ -314,7 +314,7 @@ const EDGE_PAIRS = [
   [STUB_EDGES.partial.spec, STUB_EDGES.partial.on],
 ] as const;
 const graphFrame = (page: Page): Locator => page.locator('[data-lens="graph"] [data-graph-frame]');
-const arrows = (page: Page): Locator => graphFrame(page).locator('path[data-spec-edge]');
+const arrows = (page: Page): Locator => graphFrame(page).locator('g.edge[data-spec-edge]');
 
 /** The graph lens at `m`, drawn: the status line gone and the spec nodes in the frame. */
 async function openGraph(page: Page, m: string): Promise<void> {
@@ -324,19 +324,10 @@ async function openGraph(page: Page, m: string): Promise<void> {
   await expect(graphFrame(page).locator('g.node[data-ref^="spec:"]').first()).toBeVisible();
 }
 
-/** The computed `stroke-dasharray` of every spec-edge arrow, in document order. */
-const dashes = (page: Page): Promise<string[]> => arrows(page).evaluateAll((paths) => paths.map((p) => getComputedStyle(p).strokeDasharray));
-
-/**
- * Whether a dash pattern draws one unbroken line: `none`, or mermaid 12's `neo` trim `0 <start> <length> <end>`, which
- * only leaves the arrowheads' room free at both ends (its gaps are the marker offsets, a few px against the line).
- */
-function isSolid(dash: string): boolean {
-  if (dash === 'none') return true;
-  const [lead, start, length, end, ...rest] = dash.split(/[\s,]+/).map((part) => Number.parseFloat(part));
-  if (rest.length > 0 || lead !== 0 || start === undefined || length === undefined || end === undefined) return false;
-  return length > 10 * (start + end);
-}
+/** The computed `stroke-dasharray` of every spec-edge arrow's line (its head is a `path.marker` beside it), in document order. */
+const dashes = (page: Page): Promise<string[]> =>
+  arrows(page).locator('> path:not(.marker)').evaluateAll((paths) => paths.map((p) => getComputedStyle(p).strokeDasharray));
+const isSolid = (dash: string): boolean => dash === 'none';
 
 test.describe('planning: spec edges', () => {
   test.use(atWidth(WIDTHS.desktop));
@@ -358,9 +349,9 @@ test.describe('planning: spec edges', () => {
     test('edges: each open spec edge is one dashed arrow named after its pair; the chip hides them all', async ({ page }) => {
       await openGraph(page, 'all');
       await expect(arrows(page)).toHaveCount(EDGE_PAIRS.length);
-      await expect(graphFrame(page).locator('path[data-spec-edge="open"]')).toHaveCount(EDGE_PAIRS.length);
+      await expect(graphFrame(page).locator('g.edge[data-spec-edge="open"]')).toHaveCount(EDGE_PAIRS.length);
       for (const [from, to] of EDGE_PAIRS) {
-        await expect(graphFrame(page).locator(`path[data-spec-edge="open"][aria-label="${from} waits on ${to}, Spec edge open"]`)).toHaveCount(1);
+        await expect(graphFrame(page).locator(`g.edge[data-spec-edge="open"][aria-label="${from} waits on ${to}, Spec edge open"]`)).toHaveCount(1);
       }
       for (const dash of await dashes(page)) expect(isSolid(dash), `an open arrow is dashed: ${dash}`).toBe(false);
 
@@ -381,9 +372,9 @@ test.describe('planning: spec edges', () => {
     test('edges: each met spec edge is one solid arrow, drawn apart from an open one', async ({ page }) => {
       await openGraph(page, 'all');
       await expect(arrows(page)).toHaveCount(EDGE_PAIRS.length);
-      await expect(graphFrame(page).locator('path[data-spec-edge="met"]')).toHaveCount(EDGE_PAIRS.length);
+      await expect(graphFrame(page).locator('g.edge[data-spec-edge="met"]')).toHaveCount(EDGE_PAIRS.length);
       for (const [from, to] of EDGE_PAIRS) {
-        await expect(graphFrame(page).locator(`path[data-spec-edge="met"][aria-label="${from} waits on ${to}, Spec edge met"]`)).toHaveCount(1);
+        await expect(graphFrame(page).locator(`g.edge[data-spec-edge="met"][aria-label="${from} waits on ${to}, Spec edge met"]`)).toHaveCount(1);
       }
       const met = await dashes(page);
       for (const dash of met) expect(isSolid(dash), `a met arrow is solid: ${dash}`).toBe(true);
@@ -391,7 +382,7 @@ test.describe('planning: spec edges', () => {
       // The same arrows served with the blockers unmerged draw open: their dash pattern is none of the met ones.
       await page.context().setExtraHTTPHeaders({ [EDGES_HEADER]: 'waiting', [SESSION_HEADER]: session });
       await openGraph(page, 'all');
-      await expect(graphFrame(page).locator('path[data-spec-edge="open"]')).toHaveCount(EDGE_PAIRS.length);
+      await expect(graphFrame(page).locator('g.edge[data-spec-edge="open"]')).toHaveCount(EDGE_PAIRS.length);
       for (const dash of await dashes(page)) expect(met, 'open and met draw apart').not.toContain(dash);
     });
 
@@ -399,8 +390,9 @@ test.describe('planning: spec edges', () => {
       await openGraph(page, 'harbor-1-0');
       const ghost = graphFrame(page).locator('g.node.n-ghost');
       await expect(ghost).toHaveCount(1);
-      await expect(ghost).toContainText(`${STUB_EDGES.partial.on} ↗ No milestone`);
-      await expect(graphFrame(page).locator('path[data-spec-edge="met"]').first()).toBeAttached();
+      // By its name: mermaid wraps the drawn label into one `tspan` per line, which drops the space at each break.
+      await expect(ghost).toHaveAccessibleName(new RegExp(`^${STUB_EDGES.partial.on} ↗ No milestone, `, 'u'));
+      await expect(graphFrame(page).locator('g.edge[data-spec-edge="met"]').first()).toBeAttached();
     });
   });
 
@@ -409,13 +401,40 @@ test.describe('planning: spec edges', () => {
 
     test('edges: a workspace without spec edges draws no spec-edge arrow', async ({ page }) => {
       await openGraph(page, 'all');
-      await expect(graphFrame(page).locator('path.flowchart-link').first()).toBeAttached();
+      await expect(graphFrame(page).locator('g.edge').first()).toBeAttached();
       await expect(arrows(page)).toHaveCount(0);
-      // Flat (master decision 2026-09-29): no element of the drawn graph carries a shadow filter, neo look or not.
+      // Flat (master decision 2026-09-29): no element of the drawn graph carries a shadow filter.
       const filtered = await graphFrame(page).locator('svg *').evaluateAll((elements) =>
         elements.filter((element) => getComputedStyle(element).filter !== 'none').map((element) => element.localName),
       );
       expect(filtered, 'no shadow filter in the graph').toEqual([]);
+    });
+
+    test('nodes: every label stands inside its node in the app\'s font, and each kind has its own surface', async ({ page }) => {
+      await openGraph(page, 'all');
+      const nodes = await graphFrame(page).locator('g.node').evaluateAll((elements) => {
+        const sans = getComputedStyle(document.body).fontFamily;
+        return elements.map((node) => {
+          const shape = node.querySelector(':scope > :is(rect, path, polygon)');
+          const text = node.querySelector('text');
+          if (!shape || !text) return { id: node.getAttribute('data-id'), missing: true };
+          const [outer, inner, label, surface] = [shape.getBoundingClientRect(), text.getBoundingClientRect(), getComputedStyle(text), getComputedStyle(shape)];
+          return {
+            id: node.getAttribute('data-id'),
+            inside: inner.left > outer.left && inner.right < outer.right && inner.top > outer.top && inner.bottom < outer.bottom,
+            weight: label.fontWeight,
+            sans: label.fontFamily === sans,
+            kind: ['n-milestone', 'n-feature', 'n-spec', 'n-bundle'].find((kind) => node.classList.contains(kind)) ?? 'none',
+            fill: surface.fill,
+          };
+        });
+      });
+      expect(nodes.length).toBeGreaterThan(0);
+      expect(nodes.filter((n) => n.inside !== true || n.weight !== '600' || !n.sans), 'labels outside their node or unstyled').toEqual([]);
+      const fills = new Map(nodes.map((n) => [n.kind, n.fill]));
+      expect(new Set([fills.get('n-milestone'), fills.get('n-feature'), fills.get('n-spec')]).size, 'three surfaces').toBe(3);
+      // Not `img`: that role hides the nodes, which are buttons, from assistive technology.
+      await expect(graphFrame(page).locator('> svg')).toHaveAttribute('role', 'graphics-document document');
     });
   });
 });

@@ -1,7 +1,5 @@
 import type { Stage } from '../../../../../../core/src/stage';
 import type { GraphLens, LensEdge, LensNode, RelationRef } from '../../../../../../core/src/relations';
-import { CARD_EDGE } from '../../../shared/ui/stage-edge';
-import { DIAGRAM_CSS } from '../../../shared/ui/doc-prose/mermaid';
 
 /** The words the mermaid text needs from the catalogue; the view hands them in, so this file stays pure. */
 export interface GraphLabels {
@@ -54,7 +52,7 @@ const SHAPE: Readonly<Record<LensNode['kind'], readonly [string, string]>> = {
   bundle: ['[', ']'],
 };
 
-/** The CSS classes a node carries in the SVG (`class <id> <name>` statements); styled by `GRAPH_CSS`. */
+/** The CSS classes a node carries in the SVG (`class <id> <name>` statements); styled by `planning-graph.css`. */
 export function nodeClasses(node: LensNode): string[] {
   const classes = [`n-${node.kind}`];
   if (node.kind === 'milestone' && node.ref === null) classes.push('n-none');
@@ -66,7 +64,7 @@ export function nodeClasses(node: LensNode): string[] {
 
 /**
  * The spec-edge arrows of a lens by the mermaid edge id the source gives them (`se0`, `se1`, … in edge order): mermaid
- * writes that id as the drawn path's `data-id`, so the view finds each arrow again to give it its state and its name.
+ * writes that id as the drawn edge group's `data-id`, so the view finds each arrow again to give it its state and its name.
  */
 export function specEdgeIds(lens: GraphLens): ReadonlyMap<string, LensEdge> {
   return new Map(lens.edges.filter((e) => e.kind === 'spec-edge').map((e, i) => [`se${String(i)}`, e]));
@@ -106,36 +104,3 @@ export function graphSource(lens: GraphLens, labels: GraphLabels): string {
   for (const node of lens.nodes) for (const name of nodeClasses(node)) lines.push(`  class ${node.id} ${name}`);
   return lines.join('\n');
 }
-
-const STROKE = ':is(rect, path, polygon)';
-
-/**
- * Appended to mermaid's own `#id`-scoped sheet (after `DIAGRAM_CSS`), where it outranks mermaid's node rules; every
- * colour is a token, so it follows a theme switch. Spec nodes take their stage's card edge (`CARD_EDGE`), archived
- * specs and bundles a dashed stroke, the selected node (`data-selected="node"`) 2 px `--color-primary`. No filter,
- * no shadow (`web/tests/no-glow.test.ts`).
- */
-export const GRAPH_CSS = [
-  DIAGRAM_CSS,
-  `.node ${STROKE} { fill: var(--color-base-100); stroke: var(--line); stroke-width: 1px; }`,
-  `.node.n-milestone ${STROKE} { fill: var(--disp-t); stroke: var(--color-primary); }`,
-  `.node.n-feature ${STROKE} { fill: var(--lane); }`,
-  ...Object.entries(CARD_EDGE).map(([stage, edge]) => `.node.st-${stage} ${STROKE} { stroke: ${edge}; stroke-width: 1.5px; }`),
-  `.node:is(.n-archived, .n-bundle, .n-none, .n-ghost) ${STROKE} { stroke: var(--track); stroke-dasharray: 5 4; }`,
-  `.node:is(.n-bundle, .n-ghost) ${STROKE} { fill: transparent; }`,
-  `.node.b-done ${STROKE} { stroke: var(--color-accent); }`,
-  '.node:is(.n-archived, .n-bundle, .n-ghost) .nodeLabel { color: var(--muted); }',
-  '.node[role="button"] { cursor: pointer; }',
-  `.node:is([data-selected="node"], :focus-visible) ${STROKE} { stroke: var(--color-primary); stroke-width: 2px; }`,
-  '.node:focus-visible { outline: none; }',
-  '.cluster rect { fill: var(--lane); stroke: var(--line); rx: 12px; }',
-  '.flowchart-link { stroke: var(--track); stroke-width: 1px; }',
-  // Spec edges (spec 025, ISC-170.1), marked by the view (`data-spec-edge`): open in the waits chip's violet, dashed;
-  // met muted and solid. Each points at its own copy of mermaid's arrowhead in the same colour (`data-spec-edge-marker`).
-  // Under mermaid 12's `neo` look the path carries its own inline dash pattern (dotted for `-.->`, an end trim that
-  // leaves the arrowhead room for `-->`), which outranks the dash here; colour and width still come from these rules.
-  '.flowchart-link[data-spec-edge="open"] { stroke: var(--color-secondary); stroke-width: 2px; stroke-dasharray: 6 4; }',
-  '.flowchart-link[data-spec-edge="met"] { stroke: var(--muted); stroke-width: 1.5px; stroke-dasharray: none; }',
-  'marker[data-spec-edge-marker="open"] path { fill: var(--color-secondary); stroke: var(--color-secondary); stroke-dasharray: none; }',
-  'marker[data-spec-edge-marker="met"] path { fill: var(--muted); stroke: var(--muted); stroke-dasharray: none; }',
-].join(' ');

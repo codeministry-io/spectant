@@ -1,6 +1,6 @@
 /* The graph lens (spec 026, ISC-170). Not encapsulated (mermaid's SVG is innerHTML): every selector starts at the host,
    but for the diagram toolbar's anatomy it shares with the Docs diagrams (`_diagram-toolbar.css`, ui-diagram-toolbar).
-   The SVG's own node and edge colours live in GRAPH_CSS (graph-source.ts), inside mermaid's #id-scoped sheet. */
+   Mermaid 13 draws with presentation attributes only, so the SVG's node and edge colours are plain rules here. */
 @import '../../../shared/ui/doc-prose/_diagram-toolbar.css';
 
 app-planning-graph {
@@ -111,6 +111,75 @@ app-planning-graph .graph-frame > svg {
   block-size: auto;
 }
 
+/* The drawn nodes: every colour is a token, so it follows a theme switch. The classes come from the source
+   (nodeClasses, graph-source.ts); a spec takes its stage's card edge (--stage-edge, CARD_EDGE), archived specs, bundles
+   and ghosts a dashed stroke, the selected node 2 px primary. Flat: no filter, no shadow (web/tests/no-glow.test.ts). */
+app-planning-graph .graph-frame .node text { font-weight: 600; }
+
+app-planning-graph .graph-frame .node > :is(rect, path, polygon) {
+  fill: var(--color-base-100);
+  stroke: var(--line);
+  stroke-width: 1px;
+}
+
+app-planning-graph .graph-frame .node.n-milestone > :is(rect, path, polygon) {
+  fill: var(--disp-t);
+  stroke: var(--color-primary);
+}
+
+app-planning-graph .graph-frame .node.n-feature > :is(rect, path, polygon) { fill: var(--lane); }
+
+app-planning-graph .graph-frame .node.n-spec:not(.n-archived, .st-none) > :is(rect, path, polygon) {
+  stroke: var(--stage-edge, var(--line));
+  stroke-width: 1.5px;
+}
+
+app-planning-graph .graph-frame .node:is(.n-archived, .n-bundle, .n-none, .n-ghost) > :is(rect, path, polygon) {
+  stroke: var(--track);
+  stroke-dasharray: 5 4;
+}
+
+app-planning-graph .graph-frame .node:is(.n-bundle, .n-ghost) > :is(rect, path, polygon) { fill: transparent; }
+app-planning-graph .graph-frame .node.b-done > :is(rect, path, polygon) { stroke: var(--color-accent); }
+app-planning-graph .graph-frame .node:is(.n-archived, .n-bundle, .n-ghost) text { fill: var(--muted); }
+app-planning-graph .graph-frame .node[role='button'] { cursor: pointer; }
+
+app-planning-graph .graph-frame .node:is([data-selected='node'], :focus-visible) > :is(rect, path, polygon) {
+  stroke: var(--color-primary);
+  stroke-width: 2px;
+}
+
+app-planning-graph .graph-frame .node:focus-visible { outline: none; }
+
+app-planning-graph .graph-frame .cluster > rect {
+  fill: var(--lane);
+  stroke: var(--line);
+  rx: 12px;
+}
+
+app-planning-graph .graph-frame .edge > path:not(.marker) {
+  stroke: var(--track);
+  stroke-width: 1px;
+}
+
+/* Spec edges (spec 025, ISC-170.1), marked by the view on the edge's group: open in the waits chip's violet, dashed; met
+   muted and solid. The arrowhead is mermaid's own path beside the line, in the same colour. */
+app-planning-graph .graph-frame .edge[data-spec-edge='open'] > path:not(.marker) {
+  stroke: var(--color-secondary);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+}
+
+app-planning-graph .graph-frame .edge[data-spec-edge='met'] > path:not(.marker) {
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+  stroke-dasharray: none;
+}
+
+app-planning-graph .graph-frame .edge[data-spec-edge='open'] > path.marker { fill: var(--color-secondary); }
+app-planning-graph .graph-frame .edge[data-spec-edge='met'] > path.marker { fill: var(--muted); }
+app-planning-graph .graph-frame > svg * { filter: none !important; }
+
 app-planning-graph .graph-frame[data-zoomed] {
   cursor: grab;
 }
@@ -153,7 +222,7 @@ app-planning-graph .lg-contains {
   stroke-width: 1;
 }
 
-/* The legend's spec-edge samples draw exactly as the arrows in GRAPH_CSS (spec 025, ISC-170.1): open violet dashed,
+/* The legend's spec-edge samples draw exactly as the arrows above (spec 025, ISC-170.1): open violet dashed,
    met muted solid. */
 app-planning-graph .lg-open {
   stroke: var(--color-secondary);

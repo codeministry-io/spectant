@@ -251,7 +251,7 @@ for (const theme of ['light', 'dark'] as const) {
         // Every lane, so both ends of each edge are drawn; mermaid comes from the lazy chunk on the app's origin.
         await page.goto('/w/harbor/planning/graph?m=all');
         await rendered(page, '/w/harbor/planning/graph?m=all');
-        await expect(page.locator('[data-graph-frame] path[data-spec-edge="open"]').first()).toBeAttached();
+        await expect(page.locator('[data-graph-frame] g.edge[data-spec-edge="open"]').first()).toBeAttached();
 
         await page.setExtraHTTPHeaders({});
       });

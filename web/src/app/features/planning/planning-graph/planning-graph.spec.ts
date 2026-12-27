@@ -15,14 +15,14 @@ import en from '../../../../i18n/en.json';
 import { DetailSelection } from '../../../layout/detail-sidebar/selection';
 import { ShellState } from '../../../layout/shell/shell-state.service';
 import { MERMAID_LOADER, type MermaidApi } from '../../../shared/ui/doc-prose/mermaid';
-import { GRAPH_CSS, graphSource, type GraphLabels } from './graph-source';
+import { graphSource, type GraphLabels } from './graph-source';
 import { PlanningGraph } from './planning-graph';
 
 // T23 · ISC-170: the graph lens draws Milestone → Feature → Spec with the pinned mermaid, offline. The counted state is
 // core's default (`Alle`, archived drawn, bundles collapsed); its node and edge numbers are the golden's own, and the
 // mermaid text the view generates defines exactly those nodes and links. jsdom has no layout, so mermaid itself cannot
 // draw here: the count is taken on the generated mermaid text, and a fake renderer (one `g.node` per defined node, the
-// DOM id mermaid 11 gives it) proves the view wires every drawn node to its object. Probe:
+// `data-id` mermaid gives it) proves the view wires every drawn node to its object. Probe:
 // `bun run --cwd web test -- --filter "planning-graph"`.
 
 const FIXTURES = {
@@ -72,8 +72,8 @@ function parse(source: string): { nodes: string[]; links: string[]; edges: Link[
 }
 
 /**
- * Draws one `g.node` per defined node with the DOM id mermaid 11 gives it, and one `path.flowchart-link` per link with
- * mermaid's `data-id` (the source's edge id when it names one) and its shared end marker, as mermaid 11.17 writes them.
+ * Draws one `g.node` per defined node and one `g.edge` per link as mermaid 13 writes them: both carry the source's id as
+ * `data-id` (an edge without one a generated `L_…`), and an arrow's head is a `path.marker` beside its line.
  */
 class FakeMermaid implements MermaidApi {
   readonly sources: string[] = [];
@@ -83,14 +83,12 @@ class FakeMermaid implements MermaidApi {
   render(id: string, source: string): Promise<{ svg: string }> {
     this.sources.push(source);
     const { nodes, edges } = parse(source);
-    const marker = `${id}_flowchart-v2-pointEnd`;
-    const defs = `<defs><marker id="${marker}"><path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs>`;
     const paths = edges.map((e, i) => {
-      const head = e.arrow === '---' ? '' : ` marker-end="url(#${marker})"`; // single-core: allow — a mermaid open link, not the frontmatter delimiter
-      return `<path class="flowchart-link" data-edge="true" data-id="${e.id ?? `L_${e.from}_${e.to}_${String(i)}`}"${head}></path>`;
+      const head = e.arrow === '---' ? '' : '<path class="marker" d="M10,0L0,5L0,-5Z"></path>'; // single-core: allow — a mermaid open link, not the frontmatter delimiter
+      return `<g class="edge flowchart-link" data-id="${e.id ?? `L_${e.from}_${e.to}_${String(i)}`}"><path d="M0,0L10,0"></path>${head}</g>`;
     });
-    const drawn = nodes.map((n, i) => `<g class="node" id="${id}-flowchart-${n}-${String(i)}"><rect width="10" height="10"></rect></g>`);
-    return Promise.resolve({ svg: `<svg data-icon-exempt id="${id}" viewBox="0 0 100 100">${defs}${paths.join('')}${drawn.join('')}</svg>` });
+    const drawn = nodes.map((n) => `<g class="node" data-id="${n}"><rect width="10" height="10"></rect></g>`);
+    return Promise.resolve({ svg: `<svg data-icon-exempt id="${id}" role="img" viewBox="0 0 100 100">${paths.join('')}${drawn.join('')}</svg>` });
   }
 }
 
@@ -99,7 +97,7 @@ const edged = (): PlanningModel => {
   const edge = (from: string, to: string, state: 'open' | 'met'): SpecEdge => ({ fromSpec: from, fromKind: 'claim', fromId: 'ISC-1', toSpec: to, state });
   return { ...(harbor as unknown as PlanningModel), specEdges: [edge('009', '002', 'open'), edge('002', '006', 'met')] };
 };
-const arrows = (el: HTMLElement): SVGPathElement[] => [...el.querySelectorAll<SVGPathElement>('[data-graph-frame] path[data-spec-edge]')];
+const arrows = (el: HTMLElement): SVGGElement[] => [...el.querySelectorAll<SVGGElement>('[data-graph-frame] g.edge[data-spec-edge]')];
 
 class FakeSelection {
   readonly current = signal<RelationRef | null>(null);
@@ -275,13 +273,12 @@ describe('planning-graph', () => {
       expect(open.getAttribute('aria-label')).toBe(`009 waits on 002, ${en.planning.graph.legend.open}`);
       expect(met.getAttribute('aria-label')).toBe(`002 waits on 006, ${en.planning.graph.legend.met}`);
       expect(open.querySelector('title')?.textContent).toBe(open.getAttribute('aria-label'));
-      const head = (p: SVGPathElement): Element | null => r.el.querySelector(`marker[id="${/#([^)]+)/u.exec(p.getAttribute('marker-end') ?? '')?.[1] ?? ''}"]`);
-      expect(head(open)?.getAttribute('data-spec-edge-marker')).toBe('open');
-      expect(head(met)?.getAttribute('data-spec-edge-marker')).toBe('met');
+      // The line and its own arrowhead both sit in the marked group, where planning-graph.css colours them.
+      for (const arrow of drawnArrows) expect(arrow.querySelectorAll(':scope > path.marker').length).toBe(1);
+      // Interactive nodes inside an `img` are hidden from assistive technology.
+      expect(r.el.querySelector('[data-graph-frame] > svg')?.getAttribute('role')).toBe('graphics-document document');
       // Containment keeps mermaid's plain line: never marked as a spec edge.
-      expect(r.el.querySelectorAll('[data-graph-frame] path.flowchart-link').length).toBe(lens.edges.length);
-      expect(GRAPH_CSS).toContain('.flowchart-link[data-spec-edge="open"] { stroke: var(--color-secondary); stroke-width: 2px; stroke-dasharray: 6 4; }');
-      expect(GRAPH_CSS).toContain('.flowchart-link[data-spec-edge="met"] { stroke: var(--muted); stroke-width: 1.5px; stroke-dasharray: none; }');
+      expect(r.el.querySelectorAll('[data-graph-frame] g.edge').length).toBe(lens.edges.length);
     });
 
     it('edges: the "Spec edges" chip hides every arrow and every ghost node, and shows them again', async () => {
@@ -307,7 +304,6 @@ describe('planning-graph', () => {
       const r = await render(harbor as unknown as PlanningModel, '/w/harbor/planning/graph?m=all');
       expect(drawn(r.el).length).toBeGreaterThan(0);
       expect(arrows(r.el)).toEqual([]);
-      expect(r.el.querySelector('[data-graph-frame] marker[data-spec-edge-marker]')).toBeNull();
     });
 
     it('edges: a blocker outside the drawn lane is a dimmed ghost node "006 ↗ <lane>", selectable like any spec', async () => {
@@ -315,7 +311,6 @@ describe('planning-graph', () => {
       const source = r.mermaid.sources.at(-1) ?? '';
       expect(source).toContain(`s_006("006 ↗ ${en.planning.tree.noMilestone}`);
       expect(source).toContain('class s_006 n-ghost');
-      expect(GRAPH_CSS).toContain('.node:is(.n-archived, .n-bundle, .n-ghost) .nodeLabel { color: var(--muted); }');
       const ghost = drawn(r.el).find((n) => n.getAttribute('data-node') === 's_006');
       expect(ghost?.getAttribute('role')).toBe('button');
       expect(ghost?.getAttribute('aria-label')).toContain('006 ↗');

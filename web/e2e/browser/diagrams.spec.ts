@@ -15,10 +15,9 @@
  * - node accent: a 3-unit `g.node-accent > rect` inside each node, `fill` `--color-primary` (the Help figure's role bar);
  * - node label: `font-family` of `--font-sans` (Manrope), `font-size` 13px, `font-weight` 600, colour
  *   `--color-base-content`;
- * - edges: `stroke` `--track`, `stroke-width` 1.5px; arrowheads (every `marker` path): `fill` `--track`;
+ * - edges: `stroke` `--track`, `stroke-width` 1.5px; arrowheads (every `path.marker`): `fill` `--track`;
  * - clusters: `fill` `--lane`;
- * - flat: no element of the drawn SVG carries a computed `filter` (master decision 2026-09-29, no drop shadow; mermaid
- *   12's `neo` look would add one).
+ * - flat: no element of the drawn SVG carries a computed `filter` (master decision 2026-09-29, no drop shadow).
  * Every deviation is reported as `<page> <part> <property>: <actual> ≠ <expected>`; the threshold is zero.
  */
 import type { Page } from '@playwright/test';
@@ -146,9 +145,7 @@ async function anatomy(page: Page, scope: string, name: string): Promise<Report>
             check(part, 'accent width', accent.getAttribute('width') ?? '', '3');
             check(part, 'accent fill', rgb(getComputedStyle(accent).fill), expected.accent);
           }
-          const html = node.querySelector<HTMLElement>('.nodeLabel');
-          const text = node.querySelector<SVGTextElement>('text');
-          const label = html ?? text;
+          const label = node.querySelector<SVGTextElement>('text');
           if (!label) {
             deviations.push(`${name} ${part}: no label`);
             continue;
@@ -157,17 +154,18 @@ async function anatomy(page: Page, scope: string, name: string): Promise<Report>
           check(part, 'label font-family', l.fontFamily, sans);
           check(part, 'label font-size', l.fontSize, '13px');
           check(part, 'label font-weight', l.fontWeight, '600');
-          check(part, 'label colour', rgb(html ? l.color : l.fill), expected.ink);
+          check(part, 'label colour', rgb(l.fill), expected.ink);
         }
-        for (const edge of svg.querySelectorAll<SVGPathElement>('.edgePaths path, path.flowchart-link')) {
+        for (const edge of svg.querySelectorAll<SVGPathElement>('.edgePaths path:not(.marker)')) {
           edges += 1;
           const e = getComputedStyle(edge);
-          check(`edge ${edge.id}`, 'stroke', rgb(e.stroke), expected.track);
-          check(`edge ${edge.id}`, 'stroke-width', e.strokeWidth, '1.5px');
+          const id = edge.closest('[data-id]')?.getAttribute('data-id') ?? '?';
+          check(`edge ${id}`, 'stroke', rgb(e.stroke), expected.track);
+          check(`edge ${id}`, 'stroke-width', e.strokeWidth, '1.5px');
         }
-        for (const head of svg.querySelectorAll<SVGElement>('marker :is(path, polygon)')) {
+        for (const head of svg.querySelectorAll<SVGElement>('.edgePaths path.marker')) {
           markers += 1;
-          const marker = head.closest('marker')?.id ?? '?';
+          const marker = head.closest('[data-id]')?.getAttribute('data-id') ?? '?';
           check(`marker ${marker}`, 'fill', rgb(getComputedStyle(head).fill), expected.track);
         }
         for (const cluster of svg.querySelectorAll<SVGRectElement>('g.cluster > rect')) {
