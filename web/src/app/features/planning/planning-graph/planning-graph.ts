@@ -10,18 +10,15 @@ import { DetailSelection } from '../../../layout/detail-sidebar/selection';
 import { ShellState } from '../../../layout/shell/shell-state.service';
 import { UiIcon } from '../../../shared/icons/icon';
 import { UiDiagramToolbar } from '../../../shared/ui/doc-prose/diagram-toolbar';
+import { CARD_EDGE } from '../../../shared/ui/stage-edge';
 import { DiagramZoom, panWithMouse, zoomDiagram } from '../../../shared/ui/doc-prose/diagram-zoom';
-import { capAtNaturalWidth, MERMAID_LOADER, type MermaidApi, mermaidConfig, themeVariables } from '../../../shared/ui/doc-prose/mermaid';
+import { capAtNaturalWidth, exposeDiagram, MERMAID_LOADER, type MermaidApi, mermaidConfig, themeVariables } from '../../../shared/ui/doc-prose/mermaid';
 import { planningCounts } from '../../../core/model/planning-counts';
 import { laneParam, M_PARAM } from '../planning-page';
-import { GRAPH_CSS, type GraphLabels, graphSource, nodeLines, specEdgeIds } from './graph-source';
+import { type GraphLabels, graphSource, nodeLines, specEdgeIds } from './graph-source';
 
 /** `?m=all`: every lane drawn, one subgraph each (the `Alle` pill). */
 const ALL = 'all';
-/** Mermaid 11's DOM id of a flowchart node: `<render id>-flowchart-<node id>-<counter>`. */
-const NODE_DOM_ID = /flowchart-([A-Za-z0-9_]+)-\d+$/u;
-/** The id inside a path's `marker-end="url(#…)"`. */
-const MARKER_URL = /^url\(#([^)]+)\)$/u;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** A spec node's number from its lens id (`s_009` → `009`). */
 const idOf = (node: string): string => node.slice('s_'.length);
@@ -232,17 +229,20 @@ export class PlanningGraph {
     try {
       mermaid = await this.loadMermaid();
       if (run !== this.run) return;
-      mermaid.initialize({ ...mermaidConfig(theme, themeVariables(frame)), themeCSS: GRAPH_CSS });
+      mermaid.initialize(mermaidConfig(theme, themeVariables(frame)));
       const { svg } = await mermaid.render(`planning-graph-${String(++nextRenderId)}`, source);
       if (run !== this.run) return;
-      // Mermaid's own output under `securityLevel: 'strict'` (DOMPurify-cleaned, no click handlers); labels escaped.
+      // Mermaid's own output under `securityLevel: 'strict'` (labels as escaped SVG text, no click handlers); labels escaped.
       frame.innerHTML = svg;
     } catch {
       if (run === this.run) this.status.set('failed');
       return;
     }
     const drawn = frame.querySelector<SVGSVGElement>(':scope > svg');
-    if (drawn) capAtNaturalWidth(drawn);
+    if (drawn) {
+      exposeDiagram(drawn);
+      capAtNaturalWidth(drawn);
+    }
     this.nodes = new Map(lens.nodes.map((n) => [n.id, n]));
     for (const element of frame.querySelectorAll<SVGGElement>('g.node')) this.wire(element, labels);
     this.wireSpecEdges(frame, lens);
@@ -252,14 +252,17 @@ export class PlanningGraph {
     this.zoom.refresh();
   }
 
-  /** Ties one drawn node to its lens node: `data-node`, `data-ref`, and a button role with a label when it acts. */
+  /**
+   * Ties one drawn node (mermaid's `data-id` is the source's node id) to its lens node: `data-node`, `data-ref`, its
+   * stage's card edge as `--stage-edge` (`CARD_EDGE`), and a button role with a label when it acts.
+   */
   private wire(element: SVGGElement, labels: GraphLabels): void {
-    const id = NODE_DOM_ID.exec(element.id)?.[1];
-    const node = id === undefined ? undefined : this.nodes.get(id);
+    const node = this.nodes.get(element.getAttribute('data-id') ?? '');
     if (node === undefined) return;
     element.setAttribute('data-node', node.id);
     if (node.ref !== null) element.setAttribute('data-ref', node.ref);
     if (node.bundle !== undefined) element.setAttribute('data-bundle', node.bundle);
+    if (node.stage && node.archived !== true) element.style.setProperty('--stage-edge', CARD_EDGE[node.stage]);
     if (node.ref === null && node.kind !== 'bundle') return;
     const [first, second] = nodeLines(node, labels);
     const name = second === '' ? first : `${first}, ${second}`;
@@ -269,42 +272,29 @@ export class PlanningGraph {
   }
 
   /**
-   * Gives each drawn spec-edge arrow (spec 025, ISC-170.1) its state and its name: `data-spec-edge="open|met"` (styled
-   * by `GRAPH_CSS`), an arrowhead of its own colour (a copy of mermaid's end marker per state, `data-spec-edge-marker`),
-   * and an accessible name read out as `009 waits on 002, Spec edge open` (`planning.graph.edgeName`), as `aria-label` and SVG `<title>`.
+   * Gives each drawn spec-edge arrow (spec 025, ISC-170.1) its state and its name: `data-spec-edge="open|met"` on the
+   * edge's group, which holds the line and its arrowhead (both styled by `planning-graph.css`), and an accessible name
+   * read out as `009 waits on 002, Spec edge open` (`planning.graph.edgeName`), as `aria-label` and SVG `<title>`.
    */
   private wireSpecEdges(frame: HTMLElement, lens: GraphLens): void {
     const svg = frame.querySelector<SVGSVGElement>(':scope > svg');
     if (!svg) return;
-    const markers = new Map<string, string>();
     for (const [id, edge] of specEdgeIds(lens)) {
-      const path = svg.querySelector<SVGPathElement>(`path[data-id="${id}"]`);
-      if (!path) continue;
+      const arrow = svg.querySelector<SVGGElement>(`g.edge[data-id="${id}"]`);
+      if (!arrow) continue;
       const state = edge.state ?? 'open';
-      path.setAttribute('data-spec-edge', state);
+      arrow.setAttribute('data-spec-edge', state);
       const legend: string = this.transloco.translate(`planning.graph.legend.${state}`);
       const name: string = this.transloco.translate('planning.graph.edgeName', {
         from: idOf(edge.from),
         to: idOf(edge.to),
         state: legend,
       });
-      path.setAttribute('aria-label', name);
-      path.setAttribute('role', 'img');
+      arrow.setAttribute('aria-label', name);
+      arrow.setAttribute('role', 'img');
       const title = svg.ownerDocument.createElementNS(SVG_NS, 'title');
       title.textContent = name;
-      path.replaceChildren(title);
-      const end = MARKER_URL.exec(path.getAttribute('marker-end') ?? '')?.[1];
-      const marker = end === undefined ? null : svg.querySelector<SVGMarkerElement>(`marker[id="${end}"]`);
-      if (end === undefined || !marker) continue;
-      const key = `${end}-${state}`;
-      if (!markers.has(key)) {
-        const copy = marker.cloneNode(true) as SVGMarkerElement;
-        copy.id = `${end}-spec-edge-${state}`;
-        copy.setAttribute('data-spec-edge-marker', state);
-        marker.after(copy);
-        markers.set(key, copy.id);
-      }
-      path.setAttribute('marker-end', `url(#${markers.get(key) ?? end})`);
+      arrow.prepend(title);
     }
   }
 

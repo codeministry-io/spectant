@@ -21,6 +21,7 @@
             "baseHref": "/",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
+            "allowedCommonJsDependencies": ["elkjs/lib/elk-worker.min.js"],
             "assets": [
               {
                 "glob": "**/*",

@@ -173,14 +173,14 @@ PERFORMANCE OF THIS SOFTWARE.
 
 ## Mermaid
 
-- **Package:** `mermaid`
-- **Version:** 12.2.0
+- **Package:** `mermaid`, `@mermaid-js/layout-elk` and the `@mermaid-js/*` packages they are made of
+- **Version:** 13.0.0
 - **Licence:** MIT
 - **Upstream:** https://github.com/mermaid-js/mermaid
 - **How it is bundled:** compiled into lazy JavaScript chunks of the web build, loaded only when a Docs tab shows a
-  diagram; it is never part of the initial bundle. Its own runtime dependencies (among them d3, dagre-d3-es,
-  cytoscape, katex and DOMPurify) are compiled into those chunks under their own licences; ELK (`elkjs`, below) is
-  one of them.
+  diagram; it is never part of the initial bundle. Its layout package brings ELK (`elkjs`, below) with it.
+  Some diagram types re-implement parts of d3 (BSD-3-Clause, ISC), venn.js (MIT) and fmin (BSD-3-Clause); their notices
+  are in the package's `THIRD_PARTY_NOTICES`.
 
 ```text
 The MIT License (MIT)
@@ -209,11 +209,11 @@ SOFTWARE.
 ## ELK (elkjs)
 
 - **Package:** `elkjs`
-- **Version:** 0.9.3
-- **Licence:** EPL-2.0
-- **Upstream:** https://github.com/kieler/elkjs (source code of the shipped version: the `0.9.3` tag there, or the
-  `elkjs@0.9.3` package on the npm registry)
-- **How it is bundled:** a runtime dependency of Mermaid 12, unmodified, compiled into one lazy chunk of the web
+- **Version:** 0.12.0
+- **Licence:** EPL-2.0 (offered as `EPL-2.0 OR GPL-3.0-or-later`; Spectant takes it under the EPL)
+- **Upstream:** https://github.com/kieler/elkjs (source code of the shipped version: the `0.12.0` tag there, or the
+  `elkjs@0.12.0` package on the npm registry)
+- **How it is bundled:** a runtime dependency of `@mermaid-js/layout-elk`, unmodified, compiled into one lazy chunk of the web
   build. Spectant lays its diagrams out with ELK, so Mermaid loads that chunk whenever a page draws a diagram, never
   in the initial bundle.
 

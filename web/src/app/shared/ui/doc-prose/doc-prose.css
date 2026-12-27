@@ -186,14 +186,30 @@ ui-doc-prose .docs-prose .mermaid-svg svg {
 /*
  * The Help workflow figure's anatomy on every drawn diagram (ISC-154, `features/help/workflow-figure.css`). Colours
  * (`--track` node border, edges and arrowheads), the 13 px label size and the 1 px border come in through mermaid's
- * theme variables (`mermaid.ts`), because mermaid's own `#id`-scoped sheet outranks a page rule for them; the label
- * weight, the 1.5 px edge and the left accent edge (`accentMermaidNodes`) go into that sheet as `DIAGRAM_CSS`. What
- * mermaid does not style at all is set here: the card radius of a node's outline and of a cluster (8, the Help `rx`).
+ * theme variables (`mermaid.ts`). Mermaid 13 draws with presentation attributes and writes no sheet of its own, so
+ * everything else is set here: the card radius of a node's outline and of a cluster (8, the Help `rx`), the label
+ * weight, the 1.5 px edge (its arrowhead is a `path.marker` beside it) and the left accent edge
+ * (`accentMermaidNodes`). For the figure in the prose and the full screen dialog alike.
  */
-ui-doc-prose .docs-prose .mermaid-svg :is(.node > rect, .node > g:not(.node-accent) > rect, .cluster > rect) {
+ui-doc-prose .mermaid-svg :is(.node > rect, .node > g:not(.node-accent) > rect, .cluster > rect) {
   rx: 8px;
   ry: 8px;
 }
+
+ui-doc-prose .mermaid-svg .node text { font-weight: 600; }
+ui-doc-prose .mermaid-svg :is(.edge, .transition) > path:not(.marker) { stroke-width: 1.5px; }
+
+ui-doc-prose .mermaid-svg .node-accent rect {
+  fill: var(--color-primary);
+  stroke: none;
+}
+
+@media (forced-colors: active) {
+  ui-doc-prose .mermaid-svg .node-accent rect { fill: CanvasText; }
+}
+
+/* Every diagram stays flat (master decision 2026-09-29): some shapes set a shadow `filter` as an attribute or inline. */
+ui-doc-prose .mermaid-svg svg * { filter: none !important; }
 
 /* Scaled to the container its labels would drop below 12 px: natural width, scrolling inside the figure (fitMermaid). */
 ui-doc-prose .docs-prose .mermaid-svg[data-natural] {
@@ -331,9 +347,4 @@ ui-doc-prose .diagram-dialog .mermaid-svg.diagram-dialog-frame svg {
   display: block;
   block-size: auto;
   margin: auto;
-}
-
-ui-doc-prose .diagram-dialog-frame :is(.node > rect, .node > g:not(.node-accent) > rect, .cluster > rect) {
-  rx: 8px;
-  ry: 8px;
 }

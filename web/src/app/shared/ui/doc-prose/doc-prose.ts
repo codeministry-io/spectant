@@ -27,7 +27,7 @@ import { UiDialog } from '../overlay/dialog';
 import { UiDisclosure } from '../overlay/disclosure';
 import { UiDiagramToolbar } from './diagram-toolbar';
 import { DiagramZoom, panWithMouse, zoomDiagram } from './diagram-zoom';
-import { accentMermaidNodes, capAtNaturalWidth, fitMermaid, MERMAID_LOADER, type MermaidApi, mermaidConfig, themeVariables } from './mermaid';
+import { accentMermaidNodes, capAtNaturalWidth, exposeDiagram, fitMermaid, MERMAID_LOADER, type MermaidApi, mermaidConfig, themeVariables } from './mermaid';
 
 let nextRenderId = 0;
 
@@ -118,6 +118,7 @@ export class UiDocProse {
         frame.innerHTML = view.svg;
         const drawn = frame.querySelector<SVGSVGElement>(':scope > svg');
         if (drawn) {
+          exposeDiagram(drawn);
           accentMermaidNodes(drawn);
           capAtNaturalWidth(drawn);
         }
@@ -211,10 +212,11 @@ export class UiDocProse {
           target.className = 'mermaid-svg';
           element.insertBefore(target, element.querySelector('figcaption'));
         }
-        // Mermaid's own output under `securityLevel: 'strict'` (DOMPurify-cleaned, no HTML labels, no click handlers).
+        // Mermaid's own output under `securityLevel: 'strict'` (labels as escaped SVG text, no click handlers).
         target.innerHTML = svg;
         const drawn = target.querySelector<SVGSVGElement>(':scope > svg');
         if (drawn) {
+          exposeDiagram(drawn);
           accentMermaidNodes(drawn); // the Help figure's left accent edge (ISC-154)
           capAtNaturalWidth(drawn); // fitted to the column at 100 %, never upscaled
         }

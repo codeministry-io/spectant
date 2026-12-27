@@ -7,23 +7,37 @@ export interface MermaidApi {
   render(id: string, source: string): Promise<{ readonly svg: string }>;
 }
 
+/** Mermaid with its ELK layout, a package of its own since mermaid 13; without it a diagram falls back to `layered`. */
+async function importMermaid(): Promise<MermaidApi> {
+  const [{ default: mermaid }, { default: elkLayouts }] = await Promise.all([import('mermaid'), import('@mermaid-js/layout-elk')]);
+  mermaid.registerLayoutLoaders(elkLayouts);
+  return mermaid;
+}
+
+let pinned: Promise<MermaidApi> | undefined;
+
 /**
  * Loads the pinned `mermaid` package. A dynamic `import()` on purpose: mermaid and its diagram modules are several
  * hundred kB and must stay lazy chunks, fetched only when a rendered doc shows a diagram, never in the initial bundle
- * (`web/tests/docs-lazy-chunk.test.ts`). A token so a spec can hold the import open or hand in a fake.
+ * (`web/tests/docs-lazy-chunk.test.ts`). A token so a spec can hold the import open or hand in a fake. Loaded and set
+ * up once; a failed load is tried again on the next call.
  */
 export const MERMAID_LOADER = new InjectionToken<() => Promise<MermaidApi>>('MERMAID_LOADER', {
   providedIn: 'root',
-  factory: () => () => import('mermaid').then((module) => module.default as unknown as MermaidApi),
+  factory: () => () =>
+    (pinned ??= importMermaid().catch((error: unknown) => {
+      pinned = undefined;
+      throw error;
+    })),
 });
 
 /**
  * Token → mermaid theme variable. The tokens are OKLCH; mermaid's colour parser reads only hex / rgb / hsl. The
  * values follow the Help page's workflow figure (`features/help/workflow-figure.css`, ISC-154): nodes are cards
  * (`--color-base-100`, 1 px `--track`), labels `--color-base-content`, edges and arrowheads `--track`, clusters a
- * `--lane` surface with a `--line` border (the Help canvas). Mermaid writes these into its own `#id`-scoped style
- * sheet, which outranks any page rule, so the colours go in here; the radius lives in `doc-prose.css`, the label
- * weight, the edge width and the accent edge in `DIAGRAM_CSS`.
+ * `--lane` surface with a `--line` border (the Help canvas). Mermaid 13 writes no style sheet, only presentation
+ * attributes, which any page rule outranks: what the variables cannot say (radius, label weight, edge width, accent
+ * edge) lives in `doc-prose.css`.
  */
 const THEME_TOKENS: Readonly<Record<string, string>> = {
   background: '--color-base-100',
@@ -49,7 +63,9 @@ export const DIAGRAM_FONT_PX = 13;
 
 /**
  * Resolves each token to `#rrggbb` by painting one pixel: canvas converts any CSS colour (OKLCH included) to sRGB.
- * Returns `{}` where there is no 2D canvas (a DOM emulation); mermaid then keeps its base theme.
+ * `fontFamily` is the host's resolved font stack: mermaid measures its labels on a canvas, where `inherit` is no font
+ * and silently measures 10 px text. Returns `{}` where there is no 2D canvas (a DOM emulation); mermaid then keeps its
+ * base theme.
  */
 export function themeVariables(host: Element): Record<string, string> {
   const canvas = host.ownerDocument.createElement('canvas');
@@ -63,7 +79,7 @@ export function themeVariables(host: Element): Record<string, string> {
   }
   if (!context) return {};
   const style = getComputedStyle(host);
-  const variables: Record<string, string> = {};
+  const variables: Record<string, string> = style.fontFamily === '' ? {} : { fontFamily: style.fontFamily };
   for (const [name, token] of Object.entries(THEME_TOKENS)) {
     const value = style.getPropertyValue(token).trim();
     if (!value) continue;
@@ -76,29 +92,60 @@ export function themeVariables(host: Element): Record<string, string> {
   return variables;
 }
 
-/**
- * Appended to mermaid's own sheet, which scopes every rule under the diagram's `#id` (so it outranks a page rule, and
- * its `.node rect` fill would paint the accent like the card): the left accent edge of `accentMermaidNodes` in the
- * Help figure's role colour, plus what mermaid's theme variables cannot say: the Help figure's 600 label weight and its
- * 1.5 px edge (`.edge .line`). The rect sits in its own `g.node-accent`, so mermaid's class rules on a node's direct
- * children (`.default > *`, `!important`) land on the group, not on the edge. A `var()` here resolves against the
- * page, so it follows a theme switch like any token. The last rule keeps every diagram flat (master decision
- * 2026-09-29: flat surfaces, no drop shadow): `themeVariables.dropShadow` turns off the `neo` look's CSS shadow, but
- * some shapes and diagram types set a shadow `filter` as an attribute or inline style, which only `!important` reaches.
- */
-export const DIAGRAM_CSS = [
-  '.node .node-accent rect { fill: var(--color-primary); stroke: none; }',
-  '.node .nodeLabel, .node text { font-weight: 600; }',
-  '.edgePaths path, path.flowchart-link { stroke-width: 1.5px; }',
-  '@media (forced-colors: active) { .node .node-accent rect { fill: CanvasText; } }',
-  '* { filter: none !important; }',
-].join(' ');
+/** The weight the style sheets give every node label (`.node text`, the Help figure's). */
+const LABEL_WEIGHT = 600;
+
+/** The slice of mermaid's `Measurer` it calls: the font it is about to draw, and its style bits. */
+interface LabelFont {
+  readonly family: string;
+  readonly size: number;
+  readonly weight: number;
+}
+interface LabelMeasurer {
+  readonly id: string;
+  width(text: string, font: LabelFont, style: number): number;
+  metrics(font: LabelFont): { ascent: number; descent: number; lineHeight: number };
+}
+const BOLD = 1;
+const ITALIC = 2;
+const MONO = 4;
+/** Sub- or superscript, drawn at the size divided by 1.2 (CSS `smaller`). */
+const SMALL = 8 | 16;
 
 /**
- * Mermaid's configuration for one theme: strict security (no HTML labels, no click handlers), never auto-start. Mermaid
- * 12's own drawing: the ELK layout and the `neo` look, named here so a later default change cannot swap them silently;
- * labels wrap at mermaid's default width. `theme: 'base'` set in `initialize()` outranks the `redux-color` default of
- * a diagram type, so every colour still comes from the app's tokens (`themeVariables`, `THEME_TOKENS`).
+ * Measures labels on a canvas at the weight the style sheets draw them with. Mermaid 13 always measures a flowchart
+ * label at 400, so a 600 label came out wider than the box drawn for it. `undefined` without a canvas: mermaid's own.
+ */
+function labelMeasurer(): LabelMeasurer | undefined {
+  let context: CanvasRenderingContext2D | null;
+  try {
+    context = document.createElement('canvas').getContext('2d');
+  } catch {
+    context = null;
+  }
+  if (!context) return undefined;
+  const canvas = context;
+  const measure = (text: string, font: LabelFont, style: number): TextMetrics => {
+    const weight = Math.max(font.weight, (style & BOLD) === 0 ? LABEL_WEIGHT : 700);
+    const size = (style & SMALL) === 0 ? font.size : font.size / 1.2;
+    canvas.font = `${(style & ITALIC) === 0 ? '' : 'italic '}${String(weight)} ${String(size)}px ${(style & MONO) === 0 ? font.family : 'monospace'}`;
+    return canvas.measureText(text);
+  };
+  return {
+    id: `canvas-${String(LABEL_WEIGHT)}`,
+    width: (text, font, style) => measure(text, font, style).width,
+    metrics: (font) => {
+      const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = measure('Mg', font, 0);
+      return { ascent, descent, lineHeight: ascent + descent };
+    },
+  };
+}
+
+/**
+ * Mermaid's configuration for one theme: strict security (no HTML labels, no click handlers), never auto-start, the ELK
+ * layout (registered by `MERMAID_LOADER`), named here so a later default change cannot swap it silently; labels wrap at
+ * mermaid's default width. `theme: 'base'` set in `initialize()` outranks the default theme of a diagram type, so every
+ * colour still comes from the app's tokens (`themeVariables`, `THEME_TOKENS`).
  */
 export function mermaidConfig(theme: ResolvedTheme, variables: Record<string, string>): Record<string, unknown> {
   return {
@@ -106,11 +153,9 @@ export function mermaidConfig(theme: ResolvedTheme, variables: Record<string, st
     securityLevel: 'strict',
     theme: 'base',
     layout: 'elk',
-    look: 'neo',
     darkMode: theme === 'dark',
-    fontFamily: 'inherit',
-    themeCSS: DIAGRAM_CSS,
-    // Flat, no drop shadow (master decision 2026-09-29); `DIAGRAM_CSS` catches the shadows this switch does not.
+    measurer: labelMeasurer(),
+    // Flat, no drop shadow (master decision 2026-09-29); `doc-prose.css` catches the shadows this switch does not.
     themeVariables: { ...variables, fontSize: `${String(DIAGRAM_FONT_PX)}px`, darkMode: theme === 'dark', dropShadow: 'none' },
   };
 }
@@ -174,6 +219,14 @@ export function accentMermaidNodes(svg: SVGSVGElement): void {
     const anchor: Node | null = shape.parentNode === node ? shape : shape.parentNode;
     node.insertBefore(group, anchor?.nextSibling ?? null);
   }
+}
+
+/**
+ * Lets assistive technology into a drawn diagram: mermaid 13 marks its SVG `role="img"`, which hides the labels and
+ * every focusable node inside it. `graphics-document document` is the role mermaid 12 gave it.
+ */
+export function exposeDiagram(svg: SVGSVGElement): void {
+  svg.setAttribute('role', 'graphics-document document');
 }
 
 /** Below this rendered label size a scaled-down diagram is no longer readable (the shared renderer's floor). */
