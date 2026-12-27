@@ -83,7 +83,7 @@ export class LibraryReaderStore {
   private readonly target = computed(
     () => {
       const doc = this.doc();
-      return doc !== null && doc.media === 'markdown' && doc.state !== 'missing' ? { ws: this.workspace(), path: doc.path } : undefined;
+      return doc?.media === 'markdown' && doc.state !== 'missing' ? { ws: this.workspace(), path: doc.path } : undefined;
     },
     { equal: (a, b) => a?.ws === b?.ws && a?.path === b?.path },
   );

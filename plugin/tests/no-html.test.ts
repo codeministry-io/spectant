@@ -281,7 +281,7 @@ const called: string[] = [];
 /** One CLI call; its exit code must be one of `codes`. */
 function cli(root: string, codes: readonly number[], ...args: string[]): string {
   const r = Bun.spawnSync(['bun', CLI, ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
-  if (!codes.includes(r.exitCode)) throw new Error(`spec-check ${args.join(" ")}: exit ${r.exitCode}, expected ${codes.join("|")}: ${r.stderr.toString()}${r.stdout.toString()}`);
+  if (r.exitCode === null || !codes.includes(r.exitCode)) throw new Error(`spec-check ${args.join(" ")}: exit ${String(r.exitCode)}, expected ${codes.join("|")}: ${r.stderr.toString()}${r.stdout.toString()}`);
   called.push(args[0] ?? '');
   return r.stdout.toString();
 }

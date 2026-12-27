@@ -20,7 +20,7 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function run(file?: string): { code: number; stdout: string; stderr: string } {
   const proc = Bun.spawnSync(['bun', SCRIPT, ...(file === undefined ? [] : [file])], { cwd: ROOT });
-  return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
+  return { code: proc.exitCode ?? -1, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
 }
 
 /**

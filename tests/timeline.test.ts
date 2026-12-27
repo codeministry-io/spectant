@@ -246,7 +246,7 @@ function fixtureGitEnv(repo: PlantedWorktreeRepo, date: string): Record<string, 
 /** Runs git in `cwd` dated `date`; throws on a non-zero exit, so a fixture step never fails silently. */
 function gitAt(repo: PlantedWorktreeRepo, date: string, cwd: string, ...args: string[]): string {
   const run = Bun.spawnSync(["git", ...args], { cwd, env: fixtureGitEnv(repo, date), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  if (run.exitCode !== 0) throw new Error(`git ${args.join(" ")} exited ${run.exitCode}: ${run.stderr.toString()}`);
+  if (run.exitCode !== 0) throw new Error(`git ${args.join(" ")} exited ${String(run.exitCode)}: ${run.stderr.toString()}`);
   return run.stdout.toString().trim();
 }
 

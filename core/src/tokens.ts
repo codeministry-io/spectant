@@ -527,7 +527,7 @@ export function tokenRows(input: TokenInput): TokenRun {
       } else if (entry.type === 'input') {
         open = null;
       } else if (entry.type === 'plugin') {
-        if (open !== null && open.plugin === null) open.plugin = entry.version;
+        if (open?.plugin === null) open.plugin = entry.version;
       } else {
         for (const id of entry.toolUseIds) toolUses.set(id, open);
       }

@@ -31,7 +31,7 @@ function tempDir(prefix: string): string {
 
 function sh(cwd: string, cmd: string[]): { code: number; text: string } {
   const r = Bun.spawnSync(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' });
-  return { code: r.exitCode, text: `${r.stdout.toString()}${r.stderr.toString()}` };
+  return { code: r.exitCode ?? -1, text: `${r.stdout.toString()}${r.stderr.toString()}` };
 }
 
 function git(cwd: string, ...args: string[]): void {

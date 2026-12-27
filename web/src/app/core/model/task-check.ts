@@ -108,7 +108,7 @@ export type CheckLock = { readonly claim: string; readonly session: string } | n
  */
 export function checkBlock(row: TaskRowView, state: CheckState, lock: CheckLock, hash: string | null): CheckBlock | null {
   if (state.kind === 'saving') return { kind: 'saving' };
-  if (lock !== null && lock.claim === row.claim) return { kind: 'locked', session: lock.session };
+  if (lock?.claim === row.claim) return { kind: 'locked', session: lock.session };
   if (hash === null) return { kind: 'no-hash' };
   return null;
 }

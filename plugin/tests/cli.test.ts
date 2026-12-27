@@ -80,7 +80,7 @@ interface Run {
 
 function run(cwd: string, ...args: string[]): Run {
   const r = Bun.spawnSync(['bun', CLI, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' });
-  return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+  return { code: r.exitCode ?? -1, out: r.stdout.toString(), err: r.stderr.toString() };
 }
 
 function json(r: Run): unknown {
@@ -632,7 +632,7 @@ describe('spec-check: worktree source', () => {
         const ok = (args: readonly string[], env: Record<string, string> = {}, stdin = ''): Run => {
           covered.add(args[0] ?? '');
           const r = Bun.spawnSync(['bun', CLI, ...args], { cwd: wt, stdin: Buffer.from(stdin), stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...env } });
-          const got = { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+          const got = { code: r.exitCode ?? -1, out: r.stdout.toString(), err: r.stderr.toString() };
           expect(`${args.join(' ')} → ${got.code} ${got.err}${got.code === 0 ? '' : got.out}`).toBe(`${args.join(' ')} → 0 `);
           return got;
         };

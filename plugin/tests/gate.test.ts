@@ -34,7 +34,7 @@ interface Run {
 
 function run(cwd: string, ...args: string[]): Run {
   const r = Bun.spawnSync(['bun', CLI, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' });
-  return { code: r.exitCode, text: `${r.stdout.toString()}${r.stderr.toString()}` };
+  return { code: r.exitCode ?? -1, text: `${r.stdout.toString()}${r.stderr.toString()}` };
 }
 
 const read = (root: string, path: string): string => readFileSync(join(root, path), 'utf8');

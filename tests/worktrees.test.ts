@@ -720,7 +720,7 @@ interface StatusFacts {
 /** `spec-check status --json` run from `cwd`, by spec folder. */
 function cliStatus(cwd: string): Record<string, StatusFacts> {
   const r = Bun.spawnSync([process.execPath, CLI, "status", "--json"], { cwd, stdout: "pipe", stderr: "pipe" });
-  if (r.exitCode !== 0) throw new Error(`spec-check status exited ${r.exitCode}: ${r.stdout.toString()}${r.stderr.toString()}`);
+  if (r.exitCode !== 0) throw new Error(`spec-check status exited ${String(r.exitCode)}: ${r.stdout.toString()}${r.stderr.toString()}`);
   const { specs } = JSON.parse(r.stdout.toString()) as { specs: Array<StatusFacts & { slug: string }> };
   return Object.fromEntries(specs.map((s) => [s.slug, { stage: s.stage, progress: s.progress, tasks: s.tasks }]));
 }

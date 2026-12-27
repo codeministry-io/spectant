@@ -321,7 +321,7 @@ describe('handleHook: the lock and the root', () => {
 describe('spec-check hook', () => {
   function hook(stdin: string, env: Record<string, string>): { code: number; stdout: string } {
     const r = Bun.spawnSync(['bun', CLI, 'hook'], { stdin: Buffer.from(stdin), stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...env } });
-    return { code: r.exitCode, stdout: r.stdout.toString() };
+    return { code: r.exitCode ?? -1, stdout: r.stdout.toString() };
   }
 
   test('reads the payload from stdin, writes the claim and dispatch lines, prints nothing and exits 0', () => {

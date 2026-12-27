@@ -206,7 +206,7 @@ test.describe('guidance anti', () => {
             return {
               spec: why?.getAttribute('data-reason') ?? '',
               // The row's mark, the reason's kind and the link's description agree, or the row reads as a mismatch.
-              guide: why !== null && why.getAttribute('data-guide') === mark && describedBy.includes(why.id) ? mark : `mismatch: ${mark ?? 'none'}`,
+              guide: why?.getAttribute('data-guide') === mark && describedBy.includes(why.id) ? mark : `mismatch: ${mark ?? 'none'}`,
               marked: el.querySelector('[data-waits-mark]') !== null,
               sentence: (why?.textContent ?? '').replace(/\s+/gu, ' ').trim(),
             };
