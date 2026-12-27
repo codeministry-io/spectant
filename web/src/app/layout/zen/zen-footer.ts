@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, ViewEncapsulation
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { nextCommandOf, noteCountOf } from '../../core/model/spec-payload';
 import { UiIcon } from '../../shared/icons/icon';
 import { UiChip } from '../../shared/ui/chip/chip';
 import { UiCommandChip } from '../../shared/ui/command-chip/command-chip';
@@ -56,7 +57,7 @@ export class ZenFooter {
     const claims = this.body()?.keyNumbers.claims;
     return claims ? { closed: claims.closed, total: claims.total } : null;
   });
-  protected readonly command = computed(() => this.body()?.head.nextCommand ?? null);
-  protected readonly notes = computed(() => this.body()?.areas.notes.count ?? null);
+  protected readonly command = computed(() => nextCommandOf(this.body()));
+  protected readonly notes = computed(() => noteCountOf(this.body()));
   protected readonly notesLink = computed(() => notesLinkOf(this.state.ws(), this.state.specId()));
 }

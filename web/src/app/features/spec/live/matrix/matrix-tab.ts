@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { CardState, MatrixCell, MatrixColumn } from '../../../../../../../core/src/files';
+import { laneNamesOf } from '../../../../core/model/spec-payload';
 import { ShellData } from '../../../../layout/shell/shell-data.service';
 import { ShellState } from '../../../../layout/shell/shell-state.service';
 import { UiGlyph } from '../../../../shared/ui/glyph/glyph';
@@ -41,10 +42,7 @@ export class MatrixTab {
   private readonly data = inject(ShellData);
   protected readonly live = inject(LiveStore);
 
-  private readonly lanes = computed<readonly string[]>(() => {
-    const spec = this.data.spec.value();
-    return spec?.kind === 'ok' ? spec.body.lanes.map((lane) => lane.name) : [];
-  });
+  private readonly lanes = computed(() => laneNamesOf(this.data.spec.value()));
   protected readonly matrix = computed(() => matrixOf(this.live.frames(), this.lanes()));
   protected readonly groups = computed(() => laneGroups(this.matrix()));
   protected readonly boardLink = computed(() => ['/w', this.state.ws() ?? '', 's', this.state.specId() ?? '', 'board']);

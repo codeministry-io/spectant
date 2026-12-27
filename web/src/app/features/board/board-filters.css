@@ -4,7 +4,6 @@
  * strip sticking under it (board-page.css reads its measured height); at compact it wraps in the page flow.
  */
 
-/* The host's frosted page glass comes from `_page-glass.css`. */
 @import '../../shared/ui/_page-glass.css';
 
 :host {

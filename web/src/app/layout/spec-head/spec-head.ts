@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { nextCommandOf, noteCountOf } from '../../core/model/spec-payload';
 import type { Priority, SpecPageModel, SpecType } from '../../../../../core/src/files';
 import type { Stage } from '../../../../../core/src/stage';
 import { wsMonogram as monogram } from '../../shared/ui/ws-badge/ws-identity';
@@ -170,8 +171,8 @@ export class SpecHead {
     const dashboard = this.data.dashboard.value();
     return overlapLines(overlapsIn(dashboard?.kind === 'ok' ? dashboard.body : null), this.id());
   });
-  protected readonly command = computed(() => this.body()?.head.nextCommand ?? null);
-  protected readonly notes = computed(() => this.body()?.areas.notes.count ?? null);
+  protected readonly command = computed(() => nextCommandOf(this.body()));
+  protected readonly notes = computed(() => noteCountOf(this.body()));
   protected readonly description = computed(() => this.body()?.ideaQuote ?? null);
   protected readonly lock = computed(() => this.body()?.areas.live.lock ?? null);
   protected readonly lockSource = computed(() => this.body()?.areas.live.lockSource ?? null);

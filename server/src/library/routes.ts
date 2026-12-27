@@ -53,6 +53,8 @@ function decodedPathQuery(search: string): string | null {
   }
 }
 
+type Workspace = NonNullable<ReturnType<WorkspaceContext["registry"]["get"]>>;
+
 /** The four library routes over one context; the caller has guarded, matched and method-checked the request. */
 export function libraryRoutes(ctx: WorkspaceContext): {
   library: (req: Request, slug: string) => Promise<Response>;
@@ -63,6 +65,14 @@ export function libraryRoutes(ctx: WorkspaceContext): {
   const { registry, stateDir } = ctx;
   const { catalogOf, docsOf, docOf } = catalogLoaders(ctx);
   const search = librarySearcher();
+
+  /** A route over one registered workspace and its query value; 404 for a slug the registry does not hold. */
+  const inWorkspace =
+    (answer: (req: Request, workspace: Workspace, query: string) => Promise<Response>) =>
+    async (req: Request, slug: string, query: string): Promise<Response> => {
+      const workspace = registry.get(slug);
+      return workspace ? answer(req, workspace, query) : json(req, 404, { error: "not-found" });
+    };
 
   // The catalog as core's readCatalog builds it, metadata only, never reshaped (header).
   const library = async (req: Request, slug: string): Promise<Response> => {
@@ -75,9 +85,7 @@ export function libraryRoutes(ctx: WorkspaceContext): {
   };
 
   // One Markdown document of the catalog as a Docs page; 404 for anything the catalog does not list as one (header).
-  const libraryDoc = async (req: Request, slug: string, query: string): Promise<Response> => {
-    const workspace = registry.get(slug);
-    if (!workspace) return json(req, 404, { error: "not-found" });
+  const libraryDoc = inWorkspace(async (req, workspace, query) => {
     // A path that does not decode names no document, but an unreadable workspace still answers 409 first.
     const loaded = await docOf(workspace.path, decodedPathQuery(query));
     if (!loaded.readable) return json(req, 409, summaryOf(workspace, loaded));
@@ -97,12 +105,10 @@ export function libraryRoutes(ctx: WorkspaceContext): {
     // tech.md carries core's section heads, since the rendered page drops its markers (ISC-157.2); no other document does.
     const body: WorkspaceRouteResponses["libraryDoc"] = file.doc.type === "tech" ? { ...page, techSections: techSectionHeads(source) } : page;
     return json(req, 200, body);
-  };
+  });
 
   // Title and full text of the catalog's Markdown documents, case-insensitive, hits in catalog order (`search.ts`).
-  const librarySearch = async (req: Request, slug: string, q: string): Promise<Response> => {
-    const workspace = registry.get(slug);
-    if (!workspace) return json(req, 404, { error: "not-found" });
+  const librarySearch = inWorkspace(async (req, workspace, q) => {
     const loaded = await docsOf(workspace.path);
     if (!loaded.readable) return json(req, 409, summaryOf(workspace, loaded));
     const query = q.trim();
@@ -112,14 +118,12 @@ export function libraryRoutes(ctx: WorkspaceContext): {
     }
     const body: WorkspaceRouteResponses["librarySearch"] = { query, hits: await search(workspace.path, query, loaded) };
     return json(req, 200, body);
-  };
+  });
 
   // One image below specs/, through the evidence file route's resolver and answer (header). A path into the folder of a
   // spec read from its worktree copy is served from the copy's `specs/` (spec 039, ISC-208), as the reader read the
   // document that names it; a copy folder gone by now falls back to the main checkout, as `catalogFile` does.
-  const libraryAsset = async (req: Request, slug: string, query: string): Promise<Response> => {
-    const workspace = registry.get(slug);
-    if (!workspace) return json(req, 404, { error: "not-found" });
+  const libraryAsset = inWorkspace(async (req, workspace, query) => {
     // A path that does not decode is refused by the resolver below, from the main checkout.
     const path = decodedPathQuery(query);
     const first = path?.split("/")[0] ?? null;
@@ -136,7 +140,7 @@ export function libraryRoutes(ctx: WorkspaceContext): {
       reach: "tree",
       serves: (mediaType) => mediaType.startsWith("image/"),
     });
-  };
+  });
 
   return { library, libraryDoc, librarySearch, libraryAsset };
 }

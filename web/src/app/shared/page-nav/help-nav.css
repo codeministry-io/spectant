@@ -4,7 +4,6 @@
  * row that scrolls sideways inside the nav, never the page.
  */
 
-/* The host's frosted page glass comes from `_page-glass.css`. */
 @import '../ui/_page-glass.css';
 
 :host {

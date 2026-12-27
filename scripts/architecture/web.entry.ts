@@ -183,6 +183,48 @@ export const web: LaneEntry = {
           "cannot cross components, and a shared surface component would add a host element around both panels " +
           "(a DOM change) (spec 061, T21)",
       },
+      {
+        files: ["features/board/board-page.layout.css", "layout/shell/shell-header.css"],
+        why:
+          "the frosted page glass on two different selectors (the compact .sheet-bar, .shell-header) with different " +
+          "frames; no shared rule without a common class, a DOM change",
+      },
+      {
+        files: ["features/help/help-page.html", "shared/ui/brand-mark/brand-mark.html"],
+        why:
+          "the logo's circles in the About card, sized and coloured by the Help page's scoped styles (.about-logo .mark); " +
+          "ui-brand-mark would add a host element and its own size, a DOM change",
+      },
+      {
+        files: ["features/library/library-page.css", "features/planning/planning-tree/planning-tree.css"],
+        why:
+          "the pressed toggle look under two different selectors (the Library's unencapsulated .lib-pill, the tree's " +
+          "emulated .archive-toggle); no shared rule without a DOM change",
+      },
+      {
+        files: ["features/spec/dashboard/spec-dashboard.html", "features/spec/status/status-tab.html"],
+        why:
+          "one warning row (icon and text) under different classes (.warn-line, .warning-row) with a different command " +
+          "after it (a copy chip, plain code); a shared row would move the spans out of each owner's scoped styles",
+      },
+      {
+        files: ["features/spec/dashboard/spec-dashboard.html", "features/spec/rail/spec-rail.html"],
+        why:
+          "the keyboard hint line under different classes (.step-hint, .sr-kbd); a shared component would add a host " +
+          "element and move the keys out of each owner's scoped styles",
+      },
+      {
+        files: ["features/spec/live/board/_board-controls.css", "layout/detail-sidebar/detail-sidebar.css"],
+        why:
+          "the floating panel surface (border, card radius, base-100) on the lane filter popover (.lane-pop) and the " +
+          "detail sidebar (.panel), two emulated components; no shared rule without a DOM change",
+      },
+      {
+        files: ["features/spec/live/board/_board-controls.css", "layout/shell/shell-header.css"],
+        why:
+          "the bordered field surface (border, radius, base-100, muted ink) with its own geometry: the Board tab's " +
+          "emulated .bsearch (32 px) and the header's .palette button (40 px); no shared rule without a DOM change",
+      },
     ],
   },
   layers: { order: ["core", "shared", "layout", "features"] },
